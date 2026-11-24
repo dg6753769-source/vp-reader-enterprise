@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VP Reader — Enterprise PDF &amp; Document Productivity Suite</title>
+<link rel="stylesheet" href="styles.css?v=20">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" onerror="this.onerror=null;this.src='vendor/pdf-lib.min.js'"></script>
+<script src="src/core-engine.js?v=20"></script>
+</head>
+<body class="dark">
+
+<!-- ============ Title bar ============ -->
+<div id="titlebar">
+  <div class="brand"><span class="brand-mark">◪</span> VP&nbsp;Reader <span class="brand-sub">Enterprise Open-Source Suite</span></div>
+  <div class="spacer"></div>
+  <button id="btnCmdPaletteTop" class="title-pill" title="Open Command Palette (Ctrl+K)"><span data-icon="search"></span> <span>Command Palette</span> <kbd>Ctrl+K</kbd></button>
+  <div class="spacer"></div>
+  <div id="collabStatusPill" class="signin" title="Collaborative Review &amp; Local-First Sync Status">● Local-First Ready</div>
+</div>
+
+<!-- ============ HOME / START ============ -->
+<div id="home">
+  <nav id="homeNav">
+    <div class="nav-item" data-nav="open"><span class="ni" data-icon="viewer"></span> Viewer</div>
+    <div class="nav-item active" data-nav="recent"><span class="ni" data-icon="clock"></span> Recent Documents</div>
+    <div class="nav-item" data-nav="open"><span class="ni" data-icon="folder"></span> Browse PDF</div>
+    <div class="nav-item" data-nav="create"><span class="ni" data-icon="file"></span> Create / Template</div>
+    <div class="nav-item" data-nav="sample"><span class="ni" data-icon="eye"></span> Load Sample PDF</div>
+    <div class="nav-item" data-nav="pro"><span class="ni" data-icon="help"></span> Suite Capabilities</div>
+    <div class="nav-free" id="navFree">
+      <span class="nf-ic" data-icon="unlock"></span>
+      <div><b>Everything unlocked</b><p>Local-first · Zero telemetry · Free forever</p></div>
+    </div>
+    <div class="nav-search"><span class="ni" data-icon="search"></span><input id="homeActionSearch" placeholder="Search Actions (or Ctrl+K)"></div>
+    <div class="nav-actions" id="homeActionsList">
+      <div class="nav-item sm" data-act="images"><span class="ni" data-icon="images"></span> Convert to Image</div>
+      <div class="nav-item sm" data-act="img2pdf"><span class="ni" data-icon="file"></span> Images to PDF</div>
+      <div class="nav-item sm" data-act="combine"><span class="ni" data-icon="combine"></span> Combine / Merge</div>
+      <div class="nav-item sm" data-act="compress"><span class="ni" data-icon="compress"></span> Compress &amp; Optimize</div>
+      <div class="nav-item sm" data-act="crop"><span class="ni" data-icon="edit"></span> Page Boxes &amp; Crop</div>
+      <div class="nav-item sm" data-act="extract"><span class="ni" data-icon="extract"></span> Assembly Studio</div>
+      <div class="nav-item sm" data-act="ocr"><span class="ni" data-icon="search"></span> On-Device OCR</div>
+      <div class="nav-item sm" data-act="metadata"><span class="ni" data-icon="info"></span> Metadata &amp; Security</div>
+    </div>
+    <div class="nav-foot" id="navSettings"><span class="ni" data-icon="gear"></span> Settings &amp; Shortcuts</div>
+  </nav>
+  <main id="homeMain">
+    <div class="home-head">
+      <div class="home-head-left">
+        <button id="navToggle" class="icon-btn" title="Toggle sidebar"><span data-icon="menu"></span></button>
+        <h2 id="homeTitle">Recent Documents</h2>
+      </div>
+      <!-- normal tools -->
+      <div class="home-tools" id="homeTools">
+        <div class="home-drop" id="homeDrop">Drag &amp; drop a PDF or Image, or <button id="homeOpenBtn">Open file</button></div>
+        <button class="icon-btn" id="homeSelect" title="Select"><span data-icon="check"></span></button>
+        <div class="icon-btn dropdown" id="homeViewBtn" title="View">
+          <span data-icon="gridsmall"></span>
+          <div class="menu right" id="homeViewMenu">
+            <div class="mi" data-vmode="list"><span class="mic" data-icon="list"></span> List</div>
+            <div class="mi" data-vmode="small"><span class="mic" data-icon="gridsmall"></span> Small Tiles</div>
+            <div class="mi" data-vmode="large"><span class="mic" data-icon="thumbs"></span> Large Tiles</div>
+            <div class="mi" data-vmode="covers"><span class="mic" data-icon="covers"></span> Covers</div>
+          </div>
+        </div>
+        <div class="icon-btn dropdown" id="homeMore" title="More">
+          <span data-icon="more"></span>
+          <div class="menu right" id="homeMoreMenu">
+            <div class="mi" data-more="removeAll"><span class="mic" data-icon="close"></span> Remove All</div>
+            <div class="mi" data-more="clear"><span class="mic" data-icon="minus"></span> Clear Selection</div>
+            <div class="mi" data-more="info"><span class="mic" data-icon="file"></span> Storage Info (OPFS/IDB)</div>
+          </div>
+        </div>
+      </div>
+      <!-- selection tools -->
+      <div class="home-seltools hidden" id="homeSelTools">
+        <span id="selCount">0 selected</span>
+        <button class="txt-btn" id="selCancel">Cancel</button>
+        <button class="icon-btn lbl" id="selRemove" title="Remove"><span data-icon="trash"></span><span class="l">Remove</span></button>
+        <button class="icon-btn lbl" id="selShare" title="Share"><span data-icon="share"></span><span class="l">Share</span></button>
+        <div class="icon-btn dropdown" id="selMore" title="More">
+          <span data-icon="more"></span>
+          <div class="menu right" id="selMoreMenu">
+            <div class="mi" data-more="removeAll"><span class="mic" data-icon="close"></span> Remove All</div>
+            <div class="mi" data-more="clear"><span class="mic" data-icon="minus"></span> Clear Selection</div>
+            <div class="mi" data-more="info"><span class="mic" data-icon="file"></span> File Info</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="recentGrid" class="small"></div>
+  </main>
+</div>
+
+<!-- ============ WORKSPACE ============ -->
+<div id="workspace" class="hidden">
+
+  <!-- command bar -->
+  <div id="cmdbar">
+    <div class="cmd-group">
+      <button id="btnHome" class="cmd" title="Back to Home"><span class="ic" data-icon="back"></span><span class="lb">Back</span></button>
+      <button id="btnSave" class="cmd" title="Save Annotated PDF (Ctrl+S)"><span class="ic" data-icon="save"></span><span class="lb">Save</span></button>
+      <button id="btnSaveAs" class="cmd" title="Export / Save As"><span class="ic" data-icon="saveas"></span><span class="lb">Save As</span></button>
+      <div class="cmd dropdown" id="actionsBtn"><span class="ic" style="color:var(--blue)" data-icon="actions"></span><span class="lb">Actions</span><span class="caret">▾</span>
+        <div class="menu" id="actionsMenu">
+          <div class="mi" data-act="extract"><span class="mic">🗂️</span> Document Assembly Studio…</div>
+          <div class="mi" data-act="combine"><span class="mic">🔗</span> Combine / Merge PDFs…</div>
+          <div class="mi" data-act="split"><span class="mic">🔪</span> Split PDF (Range / Bookmarks / Size)…</div>
+          <div class="mi" data-act="bates"><span class="mic">🔢</span> Bates Numbering &amp; Headers/Footers…</div>
+          <div class="mi" data-act="crop"><span class="mic">◱</span> CropBox / TrimBox / BleedBox…</div>
+          <div class="msep"></div>
+          <div class="mi" data-act="burnRedactions"><span class="mic">🛡️</span> Apply &amp; Permanently Burn Redactions…</div>
+          <div class="mi" data-act="metadata"><span class="mic">🔐</span> Metadata, XMP &amp; Security Inspector…</div>
+          <div class="mi" data-act="formBuilder"><span class="mic">📋</span> Add Interactive Form Field…</div>
+          <div class="mi" data-act="fillForms"><span class="mic">🖊️</span> Save Filled Form Fields</div>
+          <div class="mi" data-act="flattenForms"><span class="mic">🔒</span> Flatten All Forms &amp; Annotations</div>
+          <div class="msep"></div>
+          <div class="mi" data-act="ocr"><span class="mic">🔍</span> Run On-Device OCR (Searchable Layer)…</div>
+          <div class="mi" data-act="textstamp"><span class="mic">🔤</span> Text Stamp / Watermark…</div>
+          <div class="mi" data-act="imagestamp"><span class="mic">🖼️</span> Image Stamp…</div>
+          <div class="mi" data-act="pagenums"><span class="mic">#️⃣</span> Quick Page Numbers</div>
+          <div class="mi" data-act="compress"><span class="mic">🗜️</span> Compress &amp; Optimize PDF</div>
+          <div class="msep"></div>
+          <div class="mi" data-act="images"><span class="mic">🖼️</span> Export Pages as Images (PNG/JPG)…</div>
+          <div class="mi" data-act="img2pdf"><span class="mic">📄</span> Convert Images to PDF…</div>
+          <div class="mi" data-act="exportMarkdown"><span class="mic">📝</span> Export Markdown / Obsidian / Text…</div>
+          <div class="mi" data-act="exportXFDF"><span class="mic">📤</span> Export Annotations (XFDF / JSON)…</div>
+          <div class="mi" data-act="importAnnots"><span class="mic">📥</span> Import Annotations (XFDF / JSON)…</div>
+          <div class="mi" data-act="removeAnnots"><span class="mic">🧹</span> Remove All Annotations</div>
+        </div>
+      </div>
+    </div>
+    <div class="cmd-spacer"></div>
+    <div class="cmd-group">
+      <button id="btnCmdPalette" class="cmd" title="Command Palette (Ctrl+K)"><span class="ic" data-icon="keyboard"></span><span class="lb">Commands</span></button>
+      <button id="btnAIDrawer" class="cmd free" title="Semantic AI, Citations &amp; Study Suite"><span class="ic" data-icon="pro"></span><span class="lb">AI &amp; Study</span></button>
+      <button id="btnCompare" class="cmd" title="Side-by-Side Compare &amp; Visual Diff"><span class="ic" data-icon="compare"></span><span class="lb">Compare</span></button>
+      <button id="btnEditMode" class="cmd" title="Annotation &amp; Markup Ribbon"><span class="ic" data-icon="edit"></span><span class="lb">Annotate</span></button>
+      <button id="btnOutline" class="cmd" title="Toggle Sidebar Panels (F4)"><span class="ic" data-icon="outline"></span><span class="lb">Panels</span></button>
+      <button id="btnSearchToggle" class="cmd" title="Search in Document (Ctrl+F)"><span class="ic" data-icon="search"></span><span class="lb">Search</span></button>
+      <div class="cmd dropdown" id="viewModeBtn"><span class="ic" data-icon="viewmode"></span><span class="lb">View &amp; Guides</span><span class="caret">▾</span>
+        <div class="menu right" id="viewModeMenu">
+          <div class="mi" data-view="continuous"><span class="mic">▤</span> Continuous scroll</div>
+          <div class="mi" data-view="single"><span class="mic">▢</span> Single page</div>
+          <div class="mi" data-view="facing"><span class="mic">▥</span> Two pages (facing)</div>
+          <div class="mi" data-view="book"><span class="mic">📖</span> Book spread (cover + facing)</div>
+          <div class="mi" data-view="horizontal"><span class="mic">▭</span> Horizontal scroll</div>
+          <div class="msep"></div>
+          <div class="mi" data-toggle="rulers"><span class="mic">📏</span> Ruler &amp; snap guides</div>
+          <div class="mi" data-toggle="grid"><span class="mic">▦</span> Alignment grid overlay</div>
+          <div class="mi" data-toggle="pinChrome"><span class="mic">📌</span> Pin toolbar (always show)</div>
+          <div class="mi" data-toggle="continuousEdit"><span class="mic">↻</span> Continuous annotation edit</div>
+          <div class="msep"></div>
+          <div class="mi" data-toggle="theme"><span class="mic">🌓</span> Toggle light / dark</div>
+          <div class="mi" data-toggle="sepia"><span class="mic">🟤</span> Sepia paper tint</div>
+          <div class="mi" data-toggle="highContrast"><span class="mic">◑</span> High-contrast mode</div>
+          <div class="mi" data-toggle="nightEye"><span class="mic">🌙</span> Night-eye warm filter</div>
+          <div class="mi" data-toggle="customTint"><span class="mic">🎨</span> Custom paper tint…</div>
+          <div class="mi" data-toggle="present"><span class="mic">⛶</span> Presentation (fullscreen)</div>
+        </div>
+      </div>
+      <button id="btnCollabShare" class="cmd" title="Collaborative Review &amp; Share"><span class="ic" data-icon="share"></span><span class="lb">Review</span></button>
+      <button id="btnPrint" class="cmd" title="Print with Annotations (Ctrl+P)"><span class="ic" data-icon="print"></span><span class="lb">Print</span></button>
+      <button id="btnProTop" class="cmd free" title="Enterprise Suite Overview"><span class="ic" data-icon="unlock"></span><span class="lb">Free</span></button>
+    </div>
+  </div>
+
+  <!-- annotation ribbon (replaces command bar in edit mode) -->
+  <div id="ribbon" class="hidden">
+    <div class="ribbon-inner">
+      <button class="tool close" id="ribbonClose"><span class="ic" data-icon="close"></span><span class="lb">Done</span></button>
+      <div class="rb-sep"></div>
+      <button class="tool" data-tool="note" title="Threaded Sticky Note"><span class="ic" data-icon="sticky"></span><span class="lb">Sticky</span></button>
+      <button class="tool" data-tool="highlight" title="Highlight Text"><span class="ic" data-icon="highlight"></span><span class="lb">Highlight</span></button>
+      <button class="tool" data-tool="underline" title="Underline Text"><span class="ic" data-icon="underline"></span><span class="lb">Underline</span></button>
+      <button class="tool" data-tool="strike" title="Strikethrough Text"><span class="ic" data-icon="strike"></span><span class="lb">Strikeout</span></button>
+      <button class="tool" data-tool="squiggly" title="Squiggly Underline"><span class="ic" data-icon="squiggly"></span><span class="lb">Squiggly</span></button>
+      <div class="rb-sep"></div>
+      <button class="tool" data-tool="stamp" title="Dynamic Date/Reviewer Stamp"><span class="ic" data-icon="rubber"></span><span class="lb">Stamp</span></button>
+      <button class="tool" data-tool="signature" title="Draw/Type/Upload Signature"><span class="ic" data-icon="signature"></span><span class="lb">Signature</span></button>
+      <button class="tool" data-tool="ink" title="Pressure-Sensitive Freehand Ink"><span class="ic" data-icon="ink"></span><span class="lb">Ink</span></button>
+      <button class="tool" data-tool="eraser" title="Eraser"><span class="ic" data-icon="eraser"></span><span class="lb">Eraser</span></button>
+      <button class="tool" data-tool="highlighter" title="Freehand Marker"><span class="ic" data-icon="marker"></span><span class="lb">Marker</span></button>
+      <div class="rb-sep"></div>
+      <button class="tool" data-tool="text" title="Text Box"><span class="ic" data-icon="textbox"></span><span class="lb">Text Box</span></button>
+      <button class="tool" data-tool="callout" title="Callout Box with Leader Arrow"><span class="ic" data-icon="callout"></span><span class="lb">Callout</span></button>
+      <button class="tool" data-tool="rect" title="Rectangle"><span class="ic" data-icon="square"></span><span class="lb">Square</span></button>
+      <button class="tool" data-tool="ellipse" title="Ellipse / Circle"><span class="ic" data-icon="oval"></span><span class="lb">Oval</span></button>
+      <button class="tool" data-tool="line" title="Line"><span class="ic" data-icon="line"></span><span class="lb">Line</span></button>
+      <button class="tool" data-tool="arrow" title="Arrow"><span class="ic" data-icon="arrow"></span><span class="lb">Arrow</span></button>
+      <button class="tool" data-tool="polygon" title="Polygon (Double-click to close)"><span class="ic" data-icon="polygon"></span><span class="lb">Polygon</span></button>
+      <button class="tool" data-tool="cloud" title="Revision Cloud"><span class="ic" data-icon="cloud"></span><span class="lb">Cloud</span></button>
+      <div class="rb-sep"></div>
+      <button class="tool" data-tool="measure" title="Measure Distance, Perimeter or Area"><span class="ic" data-icon="measure"></span><span class="lb">Measure</span></button>
+      <button class="tool" data-tool="redact" title="Mark Area for Permanent Redaction"><span class="ic" data-icon="redact"></span><span class="lb">Redact</span></button>
+      <button class="tool" id="btnBurnRedactRibbon" title="Permanently Burn Marked Redactions"><span class="ic" data-icon="check"></span><span class="lb">Burn Redact</span></button>
+      <div class="rb-sep"></div>
+      <button class="tool" data-tool="multiselect" title="Select, Move &amp; Inspect Annotations"><span class="ic" data-icon="multiselect"></span><span class="lb">Select</span></button>
+      <button class="tool" data-tool="hand" title="Pan / Hand Tool"><span class="ic" data-icon="pan"></span><span class="lb">Pan</span></button>
+      <div class="rb-sep"></div>
+      <button class="tool" id="btnUndo" title="Undo (Ctrl+Z)"><span class="ic" data-icon="undo"></span><span class="lb">Undo</span></button>
+      <button class="tool" id="btnRedo" title="Redo (Ctrl+Y)"><span class="ic" data-icon="redo"></span><span class="lb">Redo</span></button>
+    </div>
+  </div>
+
+  <!-- tab strip -->
+  <div id="tabstrip">
+    <div class="tabs-inner" id="tabsInner"></div>
+    <button id="tabAdd" class="tabadd" title="Open another PDF">+</button>
+    <div class="tabstrip-right">
+      <span id="docReviewBadge" class="review-badge" title="Click to change document review status">Status: In Review</span>
+    </div>
+  </div>
+
+  <!-- upgraded search bar with Regex, Case, Whole-Word, Multi-Doc & Snippet Previews -->
+  <div id="searchBar" class="hidden">
+    <input id="searchInput" type="search" placeholder="Find in document…">
+    <button id="btnSearchCase" class="cbtn toggle-opt" title="Case Sensitive">Aa</button>
+    <button id="btnSearchWord" class="cbtn toggle-opt" title="Whole Word">\b</button>
+    <button id="btnSearchRegex" class="cbtn toggle-opt" title="Regular Expression">.*</button>
+    <button id="btnSearchAllDocs" class="cbtn toggle-opt" title="Search Across All Open Tabs">All Tabs</button>
+    <button id="btnSearchPrev" class="cbtn" title="Previous Match">‹</button>
+    <button id="btnSearchNext" class="cbtn" title="Next Match">›</button>
+    <span id="searchStatus"></span>
+    <button id="btnSearchOCR" class="cbtn ocr-pill" title="Run On-Device OCR on Current/Scanned Pages">🔍 OCR Page</button>
+    <button id="btnSearchClose" class="cbtn" title="Close Search">✕</button>
+    <div id="searchSnippets" class="search-snippets hidden"></div>
+  </div>
+
+  <!-- compare & diff banner -->
+  <div id="compareBanner" class="compare-banner hidden">
+    <span id="compareTitle">Side-by-Side Comparison</span>
+    <div class="compare-controls">
+      <label><input type="checkbox" id="chkSyncScroll" checked> Sync Scroll</label>
+      <button id="btnRunDiffReport" class="cbtn primary-sm">Run Cross-PDF Diff Report</button>
+      <button id="btnCloseCompare" class="cbtn">Close Compare ✕</button>
+    </div>
+  </div>
+
+  <div id="body">
+    <aside id="sidebar" class="hidden">
+      <div id="sidebarTabs">
+        <button data-tab="thumbs" class="active" title="Page Thumbnails"><span data-icon="thumbs"></span></button>
+        <button data-tab="outline" title="Outline &amp; Auto-Headings"><span data-icon="outline"></span></button>
+        <button data-tab="annots" title="Annotations &amp; Review Threads"><span data-icon="edit"></span></button>
+        <button data-tab="bookmarks" title="Bookmarks"><span data-icon="bookmark"></span></button>
+        <button data-tab="aiPanel" title="Semantic AI, Flashcards &amp; Citations"><span data-icon="pro"></span></button>
+      </div>
+      <div id="thumbs" class="sidebar-panel active"></div>
+      <div id="outline" class="sidebar-panel"></div>
+      <div id="annots" class="sidebar-panel"></div>
+      <div id="bookmarks" class="sidebar-panel"></div>
+      <div id="aiPanel" class="sidebar-panel">
+        <div class="ai-panel-head">
+          <div class="ai-subtabs">
+            <button class="ai-subtab active" data-aitab="qa">Q&amp;A</button>
+            <button class="ai-subtab" data-aitab="summary">Summary</button>
+            <button class="ai-subtab" data-aitab="cards">Flashcards</button>
+            <button class="ai-subtab" data-aitab="cite">Cite &amp; MD</button>
+          </div>
+        </div>
+        <!-- Semantic Q&A with Verifiable Page & Bounding-Box Citations -->
+        <div class="ai-tab-body" data-aitab="qa">
+          <p class="panel-hint">Ask anything about this PDF. Citations jump directly to the exact page &amp; bounding box.</p>
+          <div class="ai-q-row">
+            <input id="aiQuestionInput" type="text" placeholder="e.g. What are the main findings or obligations?">
+            <button id="btnAskAI" class="primary-sm">Ask</button>
+          </div>
+          <div id="aiAnswerBox" class="ai-answer-box"></div>
+        </div>
+        <!-- Executive Summary & Glossary -->
+        <div class="ai-tab-body hidden" data-aitab="summary">
+          <button id="btnGenSummary" class="primary-sm full-w">Generate Executive Summary &amp; Glossary</button>
+          <div id="aiSummaryBox" class="ai-answer-box"></div>
+        </div>
+        <!-- Spaced Repetition Flashcards (SM-2) -->
+        <div class="ai-tab-body hidden" data-aitab="cards">
+          <div class="fc-actions">
+            <button id="btnGenCards" class="primary-sm">Build Deck from Notes</button>
+            <button id="btnAddCustomCard" class="cbtn">＋ Card</button>
+            <button id="btnExportAnki" class="cbtn" title="Export Anki CSV">CSV</button>
+          </div>
+          <div id="flashcardHost" class="fc-host"></div>
+        </div>
+        <!-- Citations & Knowledge Graph Export -->
+        <div class="ai-tab-body hidden" data-aitab="cite">
+          <button id="btnRefreshCitations" class="primary-sm full-w">Generate Citations &amp; Obsidian Notes</button>
+          <div id="citationBox" class="ai-answer-box"></div>
+        </div>
+      </div>
+    </aside>
+
+    <div id="viewerHost">
+      <!-- Ruler overlays -->
+      <div id="rulerTop" class="ruler-top hidden"></div>
+      <div id="rulerLeft" class="ruler-left hidden"></div>
+      <div id="viewerWrap"><div id="viewer"></div></div>
+      <div id="compareWrap" class="hidden">
+        <div id="diffReportDrawer" class="diff-drawer hidden"></div>
+        <div id="viewer2"></div>
+      </div>
+    </div>
+    <div id="sidebarBackdrop"></div>
+  </div>
+
+  <!-- top hover strip: reveals the auto-hidden toolbar -->
+  <div id="chromeReveal"></div>
+
+  <!-- text-selection floating popup -->
+  <div id="selPopup" class="hidden">
+    <button class="sp-tool" data-sel="copy" title="Copy"><span data-icon="copy"></span></button>
+    <button class="sp-tool" data-sel="highlight" title="Highlight"><span data-icon="highlight"></span></button>
+    <button class="sp-tool" data-sel="underline" title="Underline"><span data-icon="underline"></span></button>
+    <button class="sp-tool" data-sel="strike" title="Strikethrough"><span data-icon="strike"></span></button>
+    <button class="sp-tool" data-sel="squiggly" title="Squiggly"><span data-icon="squiggly"></span></button>
+    <button class="sp-tool" data-sel="redactSel" title="Mark Selection for Redaction"><span data-icon="redact"></span></button>
+    <button class="sp-tool" data-sel="flashcard" title="Create Flashcard from Selection">🗂️</button>
+    <span class="sp-div"></span>
+    <button class="sp-tool" data-sel="speak" title="Read aloud"><span data-icon="tts"></span></button>
+    <button class="sp-tool" data-sel="search" title="Find in document"><span data-icon="search"></span></button>
+    <button class="sp-tool" data-sel="web" title="Search the web"><span data-icon="globe"></span></button>
+    <span class="sp-color" id="selColorDot" title="Active Markup Color"></span>
+  </div>
+
+  <!-- floating controls -->
+  <div id="pagePill"><button id="btnBookmark" class="cbtn" title="Bookmark this page"><span data-icon="bookmark"></span></button><input id="pageInput" type="number" min="1" value="1"><span id="pageCount">/ 0</span></div>
+  <div id="zoomPill">
+    <button class="zbtn" id="btnFitWidth" title="Fit width"><span data-icon="fitwidth"></span></button>
+    <button class="zbtn" id="btnRotate" title="Rotate"><span data-icon="rotate"></span></button>
+    <button class="zbtn" id="btnTTS" title="Read aloud"><span data-icon="tts"></span></button>
+    <span class="zlabel" id="zoomLabel">100%</span>
+    <button class="zbtn" id="btnZoomOut" title="Zoom out"><span data-icon="minus"></span></button>
+    <button class="zbtn" id="btnZoomIn" title="Zoom in"><span data-icon="plus"></span></button>
+  </div>
+
+  <!-- hidden legacy inputs used by properties (kept for JS) -->
+  <input type="range" id="strokeWidth" min="1" max="16" value="3" class="hidden">
+  <input type="range" id="opacity" min="10" max="100" value="100" class="hidden">
+  <input type="number" id="fontSize" min="6" max="72" value="14" class="hidden">
+  <input type="color" id="colorPicker" value="#e53935" class="hidden">
+  <div id="swatches" class="hidden"></div>
+  <div id="thickChips" class="hidden"></div>
+  <div id="opChips" class="hidden"></div>
+</div>
+
+<!-- style-preset popup -->
+<div id="stylePop" class="hidden">
+  <div class="sp-preview" id="spPreview"></div>
+  <div id="spMeasureOpts" class="sp-measure-opts hidden">
+    <div class="sp-chips">
+      <span class="lbl">Mode</span>
+      <button class="sp-chip active" data-mmode="distance">Distance</button>
+      <button class="sp-chip" data-mmode="perimeter">Perimeter</button>
+      <button class="sp-chip" data-mmode="area">Area</button>
+    </div>
+    <button id="btnCalibrateScale" class="cbtn full-w" style="margin-bottom:6px;border:1px solid var(--border)">📏 Calibrate Scale…</button>
+  </div>
+  <div id="spBasic">
+    <div class="sp-swatches" id="spSwatches"></div>
+    <div class="sp-chips"><span class="lbl">Thickness</span><span id="spThick"></span></div>
+    <div class="sp-chips"><span class="lbl">Opacity</span><span id="spOpacity"></span></div>
+  </div>
+  <div id="spAdvanced" class="hidden">
+    <div class="sp-hsl" id="spHsl"></div>
+    <div class="sp-slider"><span>Thickness</span><input type="range" id="spThickSlider" min="1" max="16" value="3"></div>
+    <div class="sp-slider"><span>Opacity</span><input type="range" id="spOpSlider" min="10" max="100" value="100"></div>
+  </div>
+  <div class="sp-tabrow">
+    <div class="sp-tab active" data-sptab="basic">Basic</div>
+    <div class="sp-tab" data-sptab="advanced">Advanced</div>
+  </div>
+</div>
+
+<!-- Command Palette Modal (Ctrl/Cmd + K) -->
+<div id="cmdPaletteModal" class="modal hidden">
+  <div class="cmd-palette-box">
+    <div class="cp-head">
+      <span data-icon="search"></span>
+      <input id="cmdPaletteInput" type="text" placeholder="Type a command or search actions… (↑/↓ to navigate, Enter to run)">
+      <kbd>Esc</kbd>
+    </div>
+    <div id="cmdPaletteList" class="cp-list"></div>
+  </div>
+</div>
+
+<input type="file" id="fileInput" accept="application/pdf" hidden>
+<input type="file" id="mergeInput" accept="application/pdf" multiple hidden>
+<input type="file" id="img2pdfInput" accept="image/*" multiple hidden>
+<input type="file" id="stampImageInput" accept="image/*" hidden>
+<input type="file" id="annotsImportInput" accept="application/json,.json,.xfdf,application/vnd.adobe.xfdf,text/xml" hidden>
+<input type="file" id="sigUploadInput" accept="image/*" hidden>
+
+<!-- signature modal -->
+<div id="sigModal" class="modal hidden">
+  <div class="modal-box">
+    <h3>Your signature</h3>
+    <div class="sp-tabrow" style="margin:0 0 10px">
+      <div class="sp-tab active" data-sigtab="draw">Draw</div>
+      <div class="sp-tab" data-sigtab="type">Type</div>
+      <div class="sp-tab" data-sigtab="upload">Upload</div>
+    </div>
+    <div id="sigDraw"><canvas id="sigCanvas" width="500" height="200"></canvas></div>
+    <div id="sigType" class="hidden" style="width:500px">
+      <input id="sigTypeInput" placeholder="Type your name" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--chrome);color:var(--text)">
+      <div id="sigTypePreview" style="height:120px;display:flex;align-items:center;justify-content:center;font-family:'Segoe Script','Brush Script MT',cursive;font-size:46px;color:#12245e"></div>
+    </div>
+    <div id="sigUpload" class="hidden" style="width:500px;height:200px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px">
+      <button id="sigUploadBtn" class="primary" style="padding:10px 20px;border:none;border-radius:8px;cursor:pointer">Choose image…</button>
+      <img id="sigUploadPreview" style="max-width:100%;max-height:130px" alt="">
+    </div>
+    <div class="modal-actions">
+      <button id="sigClear">Clear</button>
+      <button id="sigCancel">Cancel</button>
+      <button id="sigDone" class="primary">Use signature</button>
+    </div>
+  </div>
+</div>
+
+<!-- Document Assembly Studio (Organizer Modal) -->
+<div id="orgModal" class="modal hidden">
+  <div class="modal-box wide">
+    <h3>Document Assembly Studio</h3>
+    <p class="hint">Drag &amp; drop thumbnails to reorder, multi-select, rotate (90°/180°/270°), duplicate, delete, insert templates, or extract pages.</p>
+    <div class="org-toolbar">
+      <button id="orgSelectAll" class="cbtn">Select All</button>
+      <button id="orgSelectNone" class="cbtn">Clear Selection</button>
+      <button id="orgRotateSel" class="cbtn">⟳ Rotate Selected 90°</button>
+      <button id="orgDeleteSel" class="cbtn">🗑 Delete Selected</button>
+      <select id="orgTemplateSelect" class="set-select" style="min-width:150px;padding:4px 8px">
+        <option value="blank">Template: Blank Page</option>
+        <option value="ruled">Template: Ruled Lined</option>
+        <option value="grid">Template: Graph Grid (5mm)</option>
+        <option value="dotted">Template: Dot Matrix</option>
+        <option value="cornell">Template: Cornell Notes</option>
+      </select>
+      <button id="orgInsert">＋ Insert Page</button>
+    </div>
+    <div id="orgGrid"></div>
+    <div class="modal-actions">
+      <button id="orgExtract">Extract Selected to PDF</button>
+      <button id="orgCancel">Cancel</button>
+      <button id="orgApply" class="primary">Apply Changes</button>
+    </div>
+  </div>
+</div>
+
+<!-- pro modal -->
+<div id="proModal" class="modal hidden">
+  <div class="modal-box">
+    <h3><span class="mhead-ic" data-icon="unlock"></span> VP Reader Enterprise Suite — 100% Free &amp; Local-First</h3>
+    <p class="hint">Outperforming Adobe Acrobat &amp; Xodo with zero subscriptions, zero telemetry, and 100% client-side privacy.</p>
+    <ul class="pro-list">
+      <li><span class="pl-ic" data-icon="save"></span> <b>OPFS &amp; IndexedDB Workspace</b> — Instant crash recovery &amp; one-click recent files</li>
+      <li><span class="pl-ic" data-icon="edit"></span> <b>Rich Markup &amp; XFDF</b> — Threaded notes, status tags, pressure ink, calibrated distance/perimeter/area</li>
+      <li><span class="pl-ic" data-icon="redact"></span> <b>True Permanent Redaction</b> — Reason codes + irreversible content stream stripping</li>
+      <li><span class="pl-ic" data-icon="extract"></span> <b>Document Assembly Studio</b> — Drag &amp; drop, templates, Bates numbering, page boxes, split/merge</li>
+      <li><span class="pl-ic" data-icon="signature"></span> <b>AcroForm Builder &amp; Flattener</b> — Fill, create, validate, and flatten interactive forms</li>
+      <li><span class="pl-ic" data-icon="search"></span> <b>On-Device OCR &amp; Regex Search</b> — Client-side OCR layer + multi-document regex search</li>
+      <li><span class="pl-ic" data-icon="pro"></span> <b>Semantic AI &amp; Study Suite</b> — Bounding-box Q&amp;A citations, cross-PDF diff, SM-2 flashcards, BibTeX/Obsidian</li>
+    </ul>
+    <div class="modal-actions"><button id="proClose" class="primary">Let's go</button></div>
+  </div>
+</div>
+
+<!-- generic prompt -->
+<div id="promptModal" class="modal hidden">
+  <div class="modal-box">
+    <h3 id="promptTitle">Input</h3>
+    <div id="promptBody"></div>
+    <div class="modal-actions">
+      <button id="promptCancel">Cancel</button>
+      <button id="promptOk" class="primary">OK</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ SETTINGS ============ -->
+<div id="settingsModal" class="modal hidden">
+  <div class="settings-box">
+    <nav class="settings-nav">
+      <div class="sn-title">Settings</div>
+      <div class="sn-item active" data-scat="general"><span data-icon="gear"></span> General &amp; Display</div>
+      <div class="sn-item" data-scat="viewer"><span data-icon="eye"></span> Viewer &amp; Performance</div>
+      <div class="sn-item" data-scat="annotation"><span data-icon="edit"></span> Annotation &amp; Scale</div>
+      <div class="sn-item" data-scat="ai"><span data-icon="pro"></span> AI &amp; Collaboration</div>
+      <div class="sn-item" data-scat="shortcuts"><span data-icon="keyboard"></span> Keyboard Shortcuts</div>
+      <div class="sn-sep"></div>
+      <div class="sn-item" data-scat="about"><span data-icon="info"></span> About</div>
+      <div class="sn-item" data-scat="reset"><span data-icon="trash"></span> Reset &amp; Storage</div>
+    </nav>
+    <div class="settings-body">
+      <button class="settings-close" id="settingsClose"><span data-icon="close"></span></button>
+
+      <section class="scat" data-scat="general">
+        <div class="set-group">
+          <h4>Theme &amp; Paper Tint</h4><p class="set-desc">Choose an appearance and paper color temperature.</p>
+          <select id="setTheme" class="set-select">
+            <option value="auto">Auto (System)</option>
+            <option value="dark">Dark (Smart Invert)</option>
+            <option value="light">Light (Original Paper)</option>
+            <option value="sepia">Sepia Reading</option>
+            <option value="high-contrast">High Contrast</option>
+          </select>
+        </div>
+        <div class="set-group">
+          <h4>Night-Eye Color Temperature (Warmth)</h4><p class="set-desc">Reduce blue light across pages (0% = neutral, 100% = warm candlelight).</p>
+          <input type="range" id="setNightTemp" min="0" max="100" value="0" style="width:240px">
+        </div>
+        <div class="set-group">
+          <h4>Custom Paper Tint</h4><p class="set-desc">Apply a custom background tint behind PDF pages.</p>
+          <input type="color" id="setPaperTint" class="set-color" value="#ffffff">
+        </div>
+        <div class="set-group">
+          <h4>Language</h4><p class="set-desc">Choose a language for the interface.</p>
+          <select id="setLang" class="set-select">
+            <option value="auto">Auto</option><option value="en">English</option><option value="fr">Français</option>
+            <option value="pt">Português</option><option value="zh">中文</option><option value="ja">日本語</option>
+            <option value="ko">한국어</option><option value="de">Deutsch</option><option value="es">Español</option><option value="it">Italiano</option><option value="hi">हिन्दी</option>
+          </select>
+        </div>
+        <div class="set-group">
+          <h4>Default Zoom</h4><p class="set-desc">Zoom level used when opening a document.</p>
+          <select id="setZoom" class="set-select"><option value="fit-width">Fit width</option><option value="fit-page">Fit page</option><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option></select>
+        </div>
+      </section>
+
+      <section class="scat hidden" data-scat="viewer">
+        <div class="set-row"><div><h4>Remember Last Page &amp; Workspace Tabs</h4><p class="set-desc">Persist open tabs, scroll positions, and draft edits in OPFS/IndexedDB.</p></div><label class="switch"><input type="checkbox" id="setRememberPage"><span class="slider"></span></label></div>
+        <div class="set-row"><div><h4>Maintain Zoom Level</h4><p class="set-desc">Keep the zoom level when turning pages.</p></div><label class="switch"><input type="checkbox" id="setMaintainZoom"><span class="slider"></span></label></div>
+        <div class="set-row"><div><h4>Keep Screen Awake</h4><p class="set-desc">Prevent the screen from sleeping while reading.</p></div><label class="switch"><input type="checkbox" id="setKeepAwake"><span class="slider"></span></label></div>
+        <div class="set-group"><h4>Default View Mode</h4><p class="set-desc">Layout used when opening a document.</p>
+          <select id="setViewMode" class="set-select"><option value="continuous">Continuous scroll</option><option value="single">Single page</option><option value="facing">Two pages (facing)</option><option value="book">Book spread (cover + facing)</option><option value="horizontal">Horizontal scroll</option></select>
+        </div>
+        <div class="set-row"><div><h4>Right-to-Left</h4><p class="set-desc">Enable right-to-left reading order.</p></div><label class="switch"><input type="checkbox" id="setRtl"><span class="slider"></span></label></div>
+      </section>
+
+      <section class="scat hidden" data-scat="annotation">
+        <div class="set-row"><div><h4>Continuous Annotation Edit</h4><p class="set-desc">Keep the tool active after creating an annotation instead of returning to select.</p></div><label class="switch"><input type="checkbox" id="setContEdit"><span class="slider"></span></label></div>
+        <div class="set-row"><div><h4>Smooth &amp; Pressure-Sensitive Ink</h4><p class="set-desc">Smooth freehand pen strokes and scale width with stylus pressure.</p></div><label class="switch"><input type="checkbox" id="setSmoothInk"><span class="slider"></span></label></div>
+        <div class="set-group"><h4>Default Color</h4><p class="set-desc">Starting color for new annotations.</p>
+          <input type="color" id="setColor" class="set-color">
+        </div>
+        <div class="set-group"><h4>Author Name</h4><p class="set-desc">Saved as the author on threaded comments, dynamic stamps &amp; XFDF exports.</p>
+          <input type="text" id="setAuthor" class="set-input" placeholder="Your name">
+        </div>
+      </section>
+
+      <section class="scat hidden" data-scat="ai">
+        <div class="set-group">
+          <h4>Local-First / BYO-Model Endpoint (Optional)</h4>
+          <p class="set-desc">By default, Semantic Q&amp;A, Summarization, and Glossaries run 100% locally in your browser using BM25/TF-IDF. Optionally configure an OpenAI-compatible or local Ollama endpoint (`http://localhost:11434/v1/chat/completions`).</p>
+          <input type="text" id="setAiEndpoint" class="set-input" style="width:100%;margin-bottom:8px" placeholder="https://api.openai.com/v1/chat/completions or Ollama URL (leave blank for 100% local)">
+          <input type="password" id="setAiKey" class="set-input" style="width:100%;margin-bottom:8px" placeholder="Optional API Key (stored locally)">
+          <input type="text" id="setAiModel" class="set-input" style="width:100%" placeholder="Model name (e.g. llama3.2, gpt-4o-mini)">
+        </div>
+        <div class="set-group">
+          <h4>Review Automation Webhook URL (Optional)</h4>
+          <p class="set-desc">POST JSON payload when document review status or annotations are approved/rejected.</p>
+          <input type="text" id="setWebhookUrl" class="set-input" style="width:100%" placeholder="https://your-webhook.example.com/pdf-review">
+        </div>
+      </section>
+
+      <section class="scat hidden" data-scat="shortcuts">
+        <h4>Customizable Keyboard Shortcuts</h4><p class="set-desc">Click any shortcut badge to rebind it, or use <code>Ctrl+K</code> for the Command Palette.</p>
+        <div class="ks-list" id="ksList"></div>
+        <div style="margin-top:14px"><button class="set-btn" id="btnResetShortcuts">Restore Default Shortcuts</button></div>
+      </section>
+
+      <section class="scat hidden" data-scat="about">
+        <div class="about-head"><span class="about-mark" data-icon="unlock"></span><div><h3 style="margin:0">VP Reader Enterprise</h3><p class="set-desc" id="aboutVersion">Version 2.0 · Local-First Open-Source PDF &amp; Document Suite</p></div></div>
+        <p class="set-desc">Built on PDF.js, pdf-lib, OPFS/IndexedDB, and VPCore — <b>100% free, offline-capable, and zero-telemetry</b>. Your documents never leave your device.</p>
+        <div class="about-grid">
+          <div><b>Annotate &amp; Redact</b><p>Threaded notes, XFDF, calibrated measurement, true content-stripping redaction.</p></div>
+          <div><b>Assembly Studio</b><p>Drag &amp; drop organizer, templates, Bates numbering, page boxes, split/merge.</p></div>
+          <div><b>Semantic AI &amp; Diff</b><p>Verifiable bounding-box citations, executive summaries, cross-PDF diff.</p></div>
+          <div><b>Study &amp; Knowledge</b><p>SM-2 flashcards, BibTeX/APA/MLA/Chicago citations, Obsidian Markdown.</p></div>
+        </div>
+      </section>
+
+      <section class="scat hidden" data-scat="reset">
+        <div class="set-group"><h4>Recent list &amp; cached binaries</h4><p class="set-desc">Clear the Recent Documents list, OPFS/IndexedDB cached PDFs, and cover thumbnails.</p><button class="set-btn" id="resetRecents">Clear recents &amp; cache</button></div>
+        <div class="set-group"><h4>Saved annotations</h4><p class="set-desc">Delete all annotations, flashcards &amp; bookmarks stored on this device.</p><button class="set-btn danger" id="resetAnnots">Delete all annotations</button></div>
+        <div class="set-group"><h4>Everything</h4><p class="set-desc">Reset VP Reader completely (settings, recents, OPFS/IndexedDB, annotations).</p><button class="set-btn danger" id="resetAll">Reset app</button></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="hidden"></div>
+<script src="app.js?v=20"></script>
+</body>
+</html>

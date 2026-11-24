@@ -1,0 +1,17 @@
+{
+  "name": "vp-reader-enterprise",
+  "version": "2.0.0",
+  "description": "Local-First Open-Source Enterprise PDF & Document Productivity Suite",
+  "type": "commonjs",
+  "scripts": {
+    "test": "node --test",
+    "test:dom": "node --test tests/ui-flows.test.js",
+    "test:e2e": "node --test tests/e2e-browser.test.js",
+    "batch:redact": "node tools/batch-redact-export.js",
+    "start": "python -m http.server 8321"
+  },
+  "dependencies": {
+    "pdf-lib": "^1.17.1"
+  },
+  "license": "MIT"
+}
