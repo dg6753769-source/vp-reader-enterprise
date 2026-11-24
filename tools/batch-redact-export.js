@@ -150,11 +150,19 @@ function decodePdfLiteralString(lit) {
 function decodePdfHexString(hex) {
   const clean = hex.replace(/[^0-9A-Fa-f]/g, '');
   const padded = clean.length % 2 === 1 ? clean + '0' : clean;
-  let out = '';
+  let out1 = '';
   for (let i = 0; i < padded.length; i += 2) {
-    out += String.fromCharCode(parseInt(padded.slice(i, i + 2), 16));
+    out1 += String.fromCharCode(parseInt(padded.slice(i, i + 2), 16));
   }
-  return out;
+  // If 2-byte CID / UTF-16BE encoding (e.g. 00530053004E for "SSN"), also decode 16-bit code units
+  if (padded.length >= 4 && padded.length % 4 === 0 && /^(?:00[2-7][0-9A-Fa-f])+$/i.test(padded)) {
+    let out2 = '';
+    for (let i = 0; i < padded.length; i += 4) {
+      out2 += String.fromCharCode(parseInt(padded.slice(i, i + 4), 16));
+    }
+    return out2;
+  }
+  return out1;
 }
 
 function extractTextFromOperand(operandStr) {
@@ -456,10 +464,18 @@ async function verifyNoRedactedTextLeaks(pdfBytes, forbiddenStrings = []) {
   for (const term of uniqueTargets) {
     const hexUpper = Buffer.from(term, 'latin1').toString('hex').toUpperCase();
     const hexLower = hexUpper.toLowerCase();
+    // 2-byte CID / UTF-16BE hex representation (e.g. "SSN" -> "00530053004E")
+    const cidHexUpper = Array.from(term)
+      .map(ch => ch.charCodeAt(0).toString(16).padStart(4, '0'))
+      .join('')
+      .toUpperCase();
+    const cidHexLower = cidHexUpper.toLowerCase();
     if (
       combinedStreamData.includes(term) ||
       combinedStreamData.includes(hexUpper) ||
       combinedStreamData.includes(hexLower) ||
+      combinedStreamData.includes(cidHexUpper) ||
+      combinedStreamData.includes(cidHexLower) ||
       decodedStreamText.includes(term)
     ) {
       leaksDetected.push(term);
@@ -494,6 +510,7 @@ async function batchRedactAndExport({
   redactions = [],
   scrubMetadata = true,
   scrubContentStream = true,
+  strictVerify = false,
   redactPatterns = [],
   externalCli = 'auto',
 } = {}) {
@@ -688,7 +705,7 @@ async function batchRedactAndExport({
         ...redactPatterns.filter(p => typeof p === 'string'),
         ...redactions.map(r => r.matchText).filter(Boolean),
       ];
-      const leakReport = scrubContentStream
+      const leakReport = (scrubContentStream || strictVerify)
         ? await verifyNoRedactedTextLeaks(finalSavedBytes, matchTerms)
         : { leakCheckPassed: false, checkedTerms: 0, leaksDetected: [] };
       record.leakCheckPassed = leakReport.leakCheckPassed;
@@ -696,9 +713,19 @@ async function batchRedactAndExport({
 
       record.bytesIn = bytes.length;
       record.bytesOut = finalSavedBytes.length;
-      manifest.summary.processed++;
       manifest.summary.totalBoxesApplied += record.applied.length;
-      manifest.summary.leakCheckFailures = (manifest.summary.leakCheckFailures || 0) + (leakReport.leaksDetected.length ? 1 : 0);
+      if (leakReport.leaksDetected.length > 0) {
+        manifest.summary.leakCheckFailures = (manifest.summary.leakCheckFailures || 0) + 1;
+        if (strictVerify) {
+          record.status = 'leak-detected';
+          record.error = `Strict verification failed: leaked redacted term(s): ${leakReport.leaksDetected.join(', ')}`;
+          manifest.summary.failed++;
+        } else {
+          manifest.summary.processed++;
+        }
+      } else {
+        manifest.summary.processed++;
+      }
     } catch (err) {
       record.status = 'error';
       record.error = /encrypt/i.test(err.message) ? `Encrypted PDF not supported: ${err.message}` : err.message;
@@ -719,6 +746,7 @@ Usage:
   node tools/batch-redact-export.js <inputDir> <outputDir> [rules.json] [options]
 
 Options:
+  --strict-verify     Fail immediately (exit 1) if any redacted string/pattern is found in output PDF streams
   --no-scrub-stream   Disable content-stream text operator scrubbing (visual overlay only)
   --no-scrub-meta     Preserve PDF Title/Author/Subject/Keywords & XMP metadata
   --help, -h          Show this help message
@@ -751,6 +779,7 @@ async function main(argv) {
   let redactions = [];
   let scrubMetadata = !argv.includes('--no-scrub-meta');
   let scrubContentStream = !argv.includes('--no-scrub-stream');
+  const strictVerify = argv.includes('--strict-verify');
   let redactPatterns = [];
 
   if (rulesPath) {
@@ -775,6 +804,7 @@ async function main(argv) {
     redactions,
     scrubMetadata,
     scrubContentStream,
+    strictVerify,
     redactPatterns,
   });
   console.log(
@@ -783,7 +813,7 @@ async function main(argv) {
     `${manifest.summary.totalTextOperatorsScrubbed} text operator(s) scrubbed.`
   );
   console.log(`Manifest: ${manifestPath}`);
-  return manifest.summary.failed ? 1 : 0;
+  return (manifest.summary.failed || (strictVerify && manifest.summary.leakCheckFailures)) ? 1 : 0;
 }
 
 if (require.main === module) {

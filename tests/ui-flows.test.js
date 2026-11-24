@@ -277,6 +277,21 @@ test('tool: batchRedactAndExport scrubs content stream, normalizes CropBox/rotat
   assert.equal(allStreams.includes('SSN 123-45-6789'), false, 'Redacted literal SSN must not appear');
   assert.equal(allStreams.includes(safeHex), true, 'Unredacted line on same page must remain intact');
 
+  // Verify --strict-verify catches residual leaks when content-stream scrubbing is disabled
+  const outNoScrub = path.join(tmp, 'out-noscrub');
+  const { manifest: strictFailManifest } = await batchRedactAndExport({
+    inputDir: inDir,
+    outputDir: outNoScrub,
+    scrubContentStream: false,
+    strictVerify: true,
+    redactPatterns: ['SSN 123-45-6789'],
+    redactions: [{ page: 1, x: 70, y: 695, width: 160, height: 18, reason: 'PII' }],
+  });
+  const caseNoScrub = strictFailManifest.files.find(f => f.input === 'case.pdf');
+  assert.equal(caseNoScrub.status, 'leak-detected');
+  assert.equal(caseNoScrub.leakCheckPassed, false);
+  assert.ok(caseNoScrub.leaksDetected.includes('SSN 123-45-6789'));
+
   await assert.rejects(() => batchRedactAndExport({ inputDir: inDir, outputDir: outDir, redactions: [{ page: 1, x: 0, y: 0, width: -1, height: 5 }] }), /width\/height/);
   await fsp.rm(tmp, { recursive: true, force: true });
 });

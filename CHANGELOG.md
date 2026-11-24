@@ -1,0 +1,34 @@
+# Changelog — VP Reader Enterprise
+
+## [v2.0.0] — Enterprise PDF & Document Productivity Suite
+
+### Highlights
+- **Local-First OPFS & IndexedDB Persistence (`src/core-engine.js`, `app.js`):**
+  - Dual-layer persistence stores PDF binaries, open workspace tab sessions, reading progress, annotations, bookmarks, and form values locally.
+  - Clicking any card in **Recent Documents** reopens the binary and restores its exact reading and editing state offline.
+- **Virtualized High-Scale Renderer & Memory Recycling (`app.js`):**
+  - Instantaneous page geometry mounting for 500+ page documents.
+  - Cancellable PDF.js `RenderTask` handles prevent wasted CPU/GPU cycles during rapid scrolling and zooming.
+  - Off-screen canvas buffer recycling (`recycleDistantCanvases()`) bounds memory consumption by shrinking distant off-screen canvases (>15 pages from viewport).
+  - Lazy `IntersectionObserver`-driven sidebar thumbnail rendering.
+- **Hardened Content-Stream Redaction & Compliance Verification (`tools/batch-redact-export.js`, `app.js`):**
+  - **In-App Permanent Redaction Burn:** High-DPI page rasterization with burned exemption codes permanently strips underlying vector/text content streams on redacted pages.
+  - **Batch CLI Content-Stream Scrubber:** Decompresses raw and `FlateDecode` page content streams, tracks text positioning matrices (`BT..ET`, `Tm`, `Td`, `TD`, `T*`, `Tf`, `cm`), decodes 1-byte and 2-byte CID/UTF-16BE hex & literal strings, and strips text operators intersecting redaction boxes or matching `redactPatterns`.
+  - **CropBox & Rotation (`0°/90°/180°/270°`) Normalization:** Accurately transforms visual redaction boxes and Bates numbers onto cropped and rotated scans.
+  - **Automated Post-Redaction Leak Verification (`--strict-verify`):** Scans all indirect streams in saved `.redacted.pdf` outputs for literal, 1-byte hex, and 2-byte CID/UTF-16BE hex leaks, failing immediately with exit code `1` under `--strict-verify`.
+- **100% Air-Gapped Offline Vendor Fallbacks (`vendor/pdf.min.js`, `vendor/pdf.worker.min.js`, `vendor/pdf-lib.min.js`):**
+  - Automatic `<script onerror>` fallbacks in `index.html` keep PDF viewing, text extraction, annotation, and PDF saving operational even when external CDNs are blocked.
+- **Pro Productivity & Document Assembly Studio (`app.js`, `src/core-engine.js`):**
+  - Command Palette (`Ctrl/Cmd + K`) with 30+ commands and customizable keyboard shortcuts.
+  - Threaded sticky notes with replies and review statuses (`Open`, `Accepted`, `Rejected`, `Completed`), pressure-sensitive smoothed ink, dynamic date/reviewer stamps, and calibrated **Distance / Perimeter / Polygon Area** measurement tools.
+  - Bi-directional **XFDF (ISO 19444-1)** and JSON annotation layer import/export.
+  - Visual drag-and-drop page organizer, page templates (`Blank`, `Ruled`, `Graph Grid`, `Dot Matrix`, `Cornell Notes`), CropBox/TrimBox/BleedBox editor, Bates numbering, headers/footers, interactive AcroForm field creator/flattener, and Metadata/XMP inspector.
+- **Semantic Document Intelligence, Study Suite & CRDT Review (`src/core-engine.js`, `app.js`):**
+  - Client-side BM25/TF-IDF semantic Q&A (plus optional BYO OpenAI/Ollama endpoint) with **clickable page-and-bounding-box citations**, Executive Summary, Key Takeaways, and Terminology Glossary.
+  - Cross-PDF version diffing with synchronized side-by-side scrolling.
+  - Spaced-repetition **SM-2 Flashcard deck** (with Anki CSV export), **BibTeX / APA / MLA / Chicago** citations, and **Obsidian Markdown** export with `[[backlinks]]` and `#page=N` anchors.
+  - Real-time multi-tab `BroadcastChannel` CRDT LWW-Element-Set annotation sync, portable review snapshots, and webhook triggers.
+- **Comprehensive Automated Test Suite (`tests/`):**
+  - `tests/core-engine.test.js` — Core engine unit & integration tests.
+  - `tests/dom-harness.js` & `tests/ui-flows.test.js` — Zero-dependency DOM harness, UI state flows, XFDF round-trips, and batch redaction + `--strict-verify` leak checks.
+  - `tests/e2e-browser.test.js` — Real headless Chromium CDP end-to-end verification across 4 challenging real-world PDFs (scanned OCR invoice, rotated/cropped 4-page Bates & redaction scan, interactive AcroForm & calibrated area contract, and 60-page virtualization stress test).
