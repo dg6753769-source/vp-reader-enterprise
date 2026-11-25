@@ -132,12 +132,20 @@
         </div>
       </div>
       <div class="cmd-div"></div>
+      <div class="cmd-zoom-cluster" title="Quick Zoom Controls">
+        <button id="btnCmdZoomOut" class="cmd-zbtn" title="Zoom Out (Ctrl+-)"><span data-icon="minus"></span></button>
+        <button id="btnCmdFitWidth" class="cmd-zbtn" title="Toggle Fit Width / 100%"><span data-icon="fitwidth"></span></button>
+        <span id="cmdZoomLabel" class="cmd-zreadout" title="Click to toggle Fit Width / 100%">100%</span>
+        <button id="btnCmdZoomIn" class="cmd-zbtn" title="Zoom In (Ctrl+=)"><span data-icon="plus"></span></button>
+      </div>
+      <div class="cmd-div"></div>
+      <button id="btnSearchToggle" class="cmd" title="Search &amp; On-Device OCR (Ctrl+F)"><span class="ic" data-icon="search"></span><span class="lb">Search</span></button>
+      <div class="cmd-div"></div>
+      <button id="btnEditMode" class="cmd" title="Annotation &amp; Markup Ribbon"><span class="ic" data-icon="edit"></span><span class="lb">Annotate</span></button>
+      <div class="cmd-div"></div>
       <button id="btnSave" class="cmd" title="Save Annotated PDF (Ctrl+S)"><span class="ic" data-icon="save"></span><span class="lb">Save</span></button>
       <button id="btnSaveAs" class="cmd" title="Export / Save As"><span class="ic" data-icon="saveas"></span><span class="lb">Save As</span></button>
       <button id="btnPrint" class="cmd" title="Print with Annotations (Ctrl+P)"><span class="ic" data-icon="print"></span><span class="lb">Print</span></button>
-      <div class="cmd-div"></div>
-      <button id="btnSearchToggle" class="cmd" title="Search in Document (Ctrl+F)"><span class="ic" data-icon="search"></span><span class="lb">Search</span></button>
-      <button id="btnEditMode" class="cmd" title="Annotation &amp; Markup Ribbon"><span class="ic" data-icon="edit"></span><span class="lb">Annotate</span></button>
       <div class="cmd dropdown" id="actionsBtn" title="Document Assembly, Redaction, Forms &amp; Export"><span class="ic" style="color:var(--accent)" data-icon="actions"></span><span class="lb">Actions</span><span class="caret">▾</span>
         <div class="menu" id="actionsMenu">
           <div class="mi" data-act="extract"><span class="mic">🗂️</span> Document Assembly Studio…</div>
@@ -175,6 +183,7 @@
       <div class="cmd-div"></div>
       <button id="btnCmdPalette" class="cmd" title="Command Palette (Ctrl+K)"><span class="ic" data-icon="keyboard"></span><span class="lb">Commands</span></button>
       <button id="btnProTop" class="cmd free" title="Enterprise Suite Overview"><span class="ic" data-icon="unlock"></span><span class="lb">Suite</span></button>
+      <button id="btnCmdSettings" class="cmd" title="Settings &amp; Shortcuts"><span class="ic" data-icon="gear"></span><span class="lb">Settings</span></button>
     </div>
   </div>
 
@@ -212,6 +221,18 @@
       <button class="tool" id="btnBurnRedactRibbon" title="Permanently Burn Marked Redactions"><span class="ic" data-icon="check"></span><span class="lb">Burn</span></button>
       <div class="rb-sep"></div>
       <div id="ribbonSwatches" class="ribbon-swatches" title="Quick annotation color presets"></div>
+      <select id="ribbonStrokeWidth" class="ribbon-select" title="Stroke Width (pt)">
+        <option value="1">1 pt</option>
+        <option value="3" selected>3 pt</option>
+        <option value="7">7 pt</option>
+        <option value="12">12 pt</option>
+      </select>
+      <select id="ribbonOpacity" class="ribbon-select" title="Annotation Opacity">
+        <option value="100" selected>100%</option>
+        <option value="75">75%</option>
+        <option value="50">50%</option>
+        <option value="25">25%</option>
+      </select>
       <div class="rb-sep"></div>
       <button class="tool" id="btnUndo" title="Undo (Ctrl+Z)"><span class="ic" data-icon="undo"></span><span class="lb">Undo</span></button>
       <button class="tool" id="btnRedo" title="Redo (Ctrl+Y)"><span class="ic" data-icon="redo"></span><span class="lb">Redo</span></button>

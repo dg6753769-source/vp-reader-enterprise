@@ -1344,9 +1344,11 @@ function updateToolCursor() {
 /* ---- Xodo-style style-preset popup ---- */
 const DRAW_TOOLS = ['ink', 'highlighter', 'line', 'arrow', 'rect', 'ellipse', 'polygon', 'cloud', 'text', 'callout', 'measure', 'highlight', 'underline', 'strike', 'squiggly'];
 function syncStyleUI() {
-  // reflect current state into hidden legacy inputs (used elsewhere)
+  // reflect current state into hidden legacy inputs and inline ribbon selects
   $('colorPicker').value = /^#/.test(state.color) ? state.color : '#000000';
   $('strokeWidth').value = state.strokeWidth; $('opacity').value = Math.round(state.opacity * 100);
+  if ($('ribbonStrokeWidth')) $('ribbonStrokeWidth').value = String(state.strokeWidth);
+  if ($('ribbonOpacity')) $('ribbonOpacity').value = String(Math.round(state.opacity * 100));
 }
 function buildStylePop() {
   // Basic swatches
@@ -1442,7 +1444,11 @@ function goToPage(n) {
   recycleDistantCanvases();
   if (typeof isMobile === 'function' && isMobile() && $('sidebar').classList.contains('open')) { $('sidebar').classList.remove('open'); $('sidebarBackdrop').classList.remove('show'); }
 }
-function updateZoomLabel() { $('zoomLabel').textContent = Math.round(state.scale * 100) + '%'; }
+function updateZoomLabel() {
+  const txt = Math.round(state.scale * 100) + '%';
+  $('zoomLabel').textContent = txt;
+  if ($('cmdZoomLabel')) $('cmdZoomLabel').textContent = txt;
+}
 async function setZoom(mode) {
   if (!activeDoc()) return;
   state.zoomMode = mode;
@@ -2367,6 +2373,13 @@ $('btnZoomIn').addEventListener('click', () => setZoom(String(Math.min(5, state.
 $('btnZoomOut').addEventListener('click', () => setZoom(String(Math.max(0.2, state.scale / 1.2).toFixed(2))));
 $('btnFitWidth').addEventListener('click', () => setZoom(state.zoomMode === 'fit-width' ? '1' : 'fit-width'));
 if ($('zoomLabel')) $('zoomLabel').addEventListener('click', () => setZoom(state.zoomMode === 'fit-width' ? '1' : 'fit-width'));
+if ($('btnCmdZoomIn')) $('btnCmdZoomIn').addEventListener('click', () => $('btnZoomIn').click());
+if ($('btnCmdZoomOut')) $('btnCmdZoomOut').addEventListener('click', () => $('btnZoomOut').click());
+if ($('btnCmdFitWidth')) $('btnCmdFitWidth').addEventListener('click', () => $('btnFitWidth').click());
+if ($('cmdZoomLabel')) $('cmdZoomLabel').addEventListener('click', () => $('btnFitWidth').click());
+if ($('btnCmdSettings')) $('btnCmdSettings').addEventListener('click', () => openSettings('general'));
+if ($('ribbonStrokeWidth')) $('ribbonStrokeWidth').addEventListener('change', e => setStyleThick(+e.target.value || 3));
+if ($('ribbonOpacity')) $('ribbonOpacity').addEventListener('change', e => setStyleOpacity((+e.target.value || 100) / 100));
 $('btnRotate').addEventListener('click', async () => { const doc = activeDoc(); if (!doc) return; doc.extraRotation = (doc.extraRotation + 90) % 360; const keep = doc.currentPage; await buildViewer(); goToPage(keep); });
 
 $('viewerWrap').addEventListener('scroll', debounce(() => {
@@ -3592,8 +3605,19 @@ const vwrap = $('viewerWrap');
 vwrap.addEventListener('dragover', e => e.preventDefault());
 vwrap.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) openFile(f); });
 
-/* keyboard (with Command Palette Ctrl/Cmd+K & F4 Sidebar toggle) */
+/* keyboard (with Command Palette Ctrl/Cmd+K, F4 Sidebar toggle & Modal Focus Trapping) */
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Tab') {
+    const activeModal = document.querySelector('.modal:not(.hidden)');
+    if (activeModal) {
+      const focusables = Array.from(activeModal.querySelectorAll('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')).filter(el => el.offsetParent !== null);
+      if (focusables.length) {
+        const first = focusables[0], last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); return; }
+        if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); return; }
+      }
+    }
+  }
   const inField = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
   if (e.ctrlKey || e.metaKey) {
     const k = e.key.toLowerCase();
@@ -3609,7 +3633,6 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (e.key === 'F4') { e.preventDefault(); $('btnOutline').click(); return; }
-  if (inField) return;
   if (e.key === 'Escape') {
     closeNotePopups(); closeMenus(); closeCommandPalette();
     if (state.polyDraft) finishPolygon();
@@ -3617,6 +3640,7 @@ document.addEventListener('keydown', (e) => {
     document.querySelectorAll('.modal').forEach(m => m.classList.add('hidden'));
     return;
   }
+  if (inField) return;
   if (!activeDoc()) return;
   if ((e.key === 'Delete' || e.key === 'Backspace') && state.selected) { const a = state.selected; state.selected = null; removeAnnotation(a); return; }
   if (e.key === 'PageDown' || e.key === 'ArrowRight') goToPage(activeDoc().currentPage + 1);

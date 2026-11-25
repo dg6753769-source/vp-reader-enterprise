@@ -553,14 +553,29 @@ test('E2E Browser Smoke & 4 Challenging Real-World PDFs (Scanned OCR, Rotated/Cr
       document.getElementById('btnPagePrev').click();
       const pgAfterPrev = activeDoc().currentPage;
 
-      // 2. Check Annotation Ribbon inline swatches & zero wrapping
+      // 2. Check Annotation Ribbon inline swatches, stroke width / opacity selects & zero wrapping
       enterEditMode();
       const ribbonSwatchesCount = document.querySelectorAll('#ribbonSwatches .rb-swatch').length;
       if (ribbonSwatchesCount > 1) {
         document.querySelectorAll('#ribbonSwatches .rb-swatch')[2].click();
       }
       const selectedColorAfterSwatch = state.color;
+      const strokeSel = document.getElementById('ribbonStrokeWidth');
+      strokeSel.value = '7';
+      strokeSel.dispatchEvent(new Event('change'));
+      const strokeAfterSelect = state.strokeWidth;
+      const opSel = document.getElementById('ribbonOpacity');
+      opSel.value = '50';
+      opSel.dispatchEvent(new Event('change'));
+      const opacityAfterSelect = state.opacity;
       exitEditMode();
+
+      // 2b. Check Primary Toolbar single-row geometry & inline zoom readout
+      showChrome();
+      const cmdBtns = Array.from(document.querySelectorAll('#cmdbar .cmd, #cmdbar .cmd-zoom-cluster')).filter(el => el.offsetParent !== null);
+      const cmdMidYs = cmdBtns.map(el => { const r = el.getBoundingClientRect(); return Math.round(r.top + r.height / 2); });
+      const cmdSingleRow = cmdMidYs.length > 0 && (Math.max(...cmdMidYs) - Math.min(...cmdMidYs) <= 4);
+      const cmdZoomText = document.getElementById('cmdZoomLabel')?.textContent || '';
 
       // 3. Check Themes (Light, Sepia, High-Contrast, Dark) & Design Tokens
       applyTheme('light');
@@ -598,6 +613,10 @@ test('E2E Browser Smoke & 4 Challenging Real-World PDFs (Scanned OCR, Rotated/Cr
         pgAfterPrev,
         ribbonSwatchesCount,
         selectedColorAfterSwatch,
+        strokeAfterSelect,
+        opacityAfterSelect,
+        cmdSingleRow,
+        cmdZoomText,
         lightBg,
         sepiaBg,
         hcBg,
@@ -616,6 +635,10 @@ test('E2E Browser Smoke & 4 Challenging Real-World PDFs (Scanned OCR, Rotated/Cr
     assert.equal(uiCraftResult.pgAfterPrev, 10);
     assert.equal(uiCraftResult.ribbonSwatchesCount, 7);
     assert.equal(uiCraftResult.selectedColorAfterSwatch, '#fdd835');
+    assert.equal(uiCraftResult.strokeAfterSelect, 7);
+    assert.equal(uiCraftResult.opacityAfterSelect, 0.5);
+    assert.equal(uiCraftResult.cmdSingleRow, true, 'Primary toolbar controls remain on a single row without wrapping');
+    assert.ok(uiCraftResult.cmdZoomText.endsWith('%'));
     assert.ok(uiCraftResult.lightBg && uiCraftResult.sepiaBg && uiCraftResult.hcBg && uiCraftResult.darkBg);
     assert.notEqual(uiCraftResult.lightBg, uiCraftResult.darkBg);
     assert.notEqual(uiCraftResult.sepiaBg, uiCraftResult.lightBg);
