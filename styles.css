@@ -879,6 +879,30 @@ body.night-eye .page-container canvas.pdf-canvas { filter: sepia(0.38) saturate(
 .textLayer .search-hl { background: #f59e0b; color: transparent; border-radius: 2px; }
 .textLayer .search-hl.current { background: #ea580c; box-shadow: 0 0 0 2px #ea580c; }
 
+/* Native PDF Text & Image Direct Editing Mode */
+body.tool-nativeEdit .textLayer { opacity: 1; z-index: 12; pointer-events: auto; }
+body.tool-nativeEdit .textLayer span {
+  pointer-events: auto; cursor: text;
+  border: 1px dashed rgba(59, 130, 246, 0.48);
+  border-radius: 2px;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+body.tool-nativeEdit .textLayer span:hover {
+  background: rgba(59, 130, 246, 0.16);
+  border-color: var(--accent);
+}
+body.tool-nativeEdit .textLayer span.native-edited {
+  border-style: solid;
+  border-color: var(--success);
+  background: rgba(16, 185, 129, 0.12);
+}
+
+/* Stylus Palm Rejection & Touch-Action Polish */
+body.tool-ink .page-container, body.tool-highlighter .page-container,
+body.tool-eraser .page-container, body.tool-signature .page-container {
+  touch-action: none;
+}
+
 canvas.annot-canvas { position: absolute; inset: 0; }
 .form-layer { position: absolute; inset: 0; z-index: 6; }
 .form-field {

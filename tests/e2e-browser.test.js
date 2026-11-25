@@ -607,6 +607,35 @@ test('E2E Browser Smoke & 4 Challenging Real-World PDFs (Scanned OCR, Rotated/Cr
 
       const noHorizontalOverflow = document.documentElement.scrollWidth <= window.innerWidth;
 
+      // 6. Verify Native PDF Text Edit, Office DOCX/XLSX Export, Cryptographic ECDSA-P256 Signing & PDF/A-2b Validation in Browser
+      await activateDoc(2); // complex-contract.pdf
+      const docForAdvanced = activeDoc();
+      const pagesItems = await collectDocumentTextItems(docForAdvanced);
+      const docxBytes = VPCore.OfficeConverter.exportToDocxBytes(pagesItems, docForAdvanced.fileName);
+      const xlsxBytes = VPCore.OfficeConverter.exportToXlsxBytes(pagesItems, docForAdvanced.fileName);
+
+      // Apply an in-place Native PDF Text Edit with reflow
+      const reflowed = VPCore.NativeEditor.reflowParagraphLines('Amended Liability Cap: $5,000,000 under Section 4.2', 240, 12);
+      addAnnotation({
+        type: 'nativeTextEdit',
+        page: 1,
+        originalText: 'Confidential Merger Agreement',
+        text: 'Amended Liability Cap: $5,000,000 under Section 4.2',
+        reflowedLines: reflowed,
+        fontFamily: 'Times',
+        fontSize: 12,
+        color: '#0f172a',
+        bgColor: '#ffffff',
+        p1: { x: 60, y: 715 },
+        p2: { x: 320, y: 680 }
+      });
+      const editedPdfBytes = await buildAnnotatedPdf(docForAdvanced);
+
+      // Sign cryptographically with WebCrypto ECDSA-P256-SHA256 & verify
+      const signerId = await VPCore.CryptoSign.generateSignerIdentity({ name: 'Chief Legal Officer', email: 'clo@vpreader.org' });
+      const signedObj = await VPCore.CryptoSign.signPdfBytes(editedPdfBytes, signerId);
+      const sigVerify = await VPCore.CryptoSign.verifyPdfBytes(signedObj.signedBytes);
+
       return {
         pgBefore,
         pgAfterNext,
@@ -626,7 +655,12 @@ test('E2E Browser Smoke & 4 Challenging Real-World PDFs (Scanned OCR, Rotated/Cr
         firstCardTitle,
         filteredCardCount,
         unfilteredCardCount,
-        noHorizontalOverflow
+        noHorizontalOverflow,
+        docxByteLength: docxBytes.byteLength,
+        xlsxByteLength: xlsxBytes.byteLength,
+        editedPdfByteLength: editedPdfBytes.byteLength,
+        sigValid: sigVerify.valid,
+        sigStatus: sigVerify.status
       };
     })()`);
 
@@ -648,6 +682,11 @@ test('E2E Browser Smoke & 4 Challenging Real-World PDFs (Scanned OCR, Rotated/Cr
     assert.equal(uiCraftResult.filteredCardCount, 1);
     assert.equal(uiCraftResult.unfilteredCardCount, 4);
     assert.equal(uiCraftResult.noHorizontalOverflow, true);
+    assert.ok(uiCraftResult.docxByteLength > 400, 'Browser generates valid OpenXML .docx binary');
+    assert.ok(uiCraftResult.xlsxByteLength > 400, 'Browser generates valid OpenXML .xlsx binary');
+    assert.ok(uiCraftResult.editedPdfByteLength > 800, 'Browser saves PDF with native text edit & reflow');
+    assert.equal(uiCraftResult.sigValid, true, 'Browser WebCrypto ECDSA-P256-SHA256 signature verifies cleanly');
+    assert.equal(uiCraftResult.sigStatus, 'VALID_LTV_SIGNATURE');
   } finally {
     if (cdp) await cdp.close();
     server.close();

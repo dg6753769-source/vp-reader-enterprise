@@ -1,0 +1,20 @@
+{
+  "name": "VP Reader Enterprise — PDF & Document Productivity Suite",
+  "short_name": "VP Reader",
+  "description": "Local-First Open-Source PDF Editor, Native Text Reflow, Office DOCX/XLSX/PPTX Converter, Cryptographic X.509 Signer & PDF/A-2b Archival Suite",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f1116",
+  "theme_color": "#0f1116",
+  "orientation": "any",
+  "categories": ["productivity", "utilities", "education", "business"],
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='38' fill='%233b82f6'/%3E%3Cpath d='M48 44h64l32 32v72H48z' fill='none' stroke='%23ffffff' stroke-width='12' stroke-linejoin='round'/%3E%3Cpath d='M68 96h56M68 122h40' stroke='%23ffffff' stroke-width='10' stroke-linecap='round'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

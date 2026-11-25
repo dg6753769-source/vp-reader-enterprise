@@ -235,3 +235,92 @@ test('8. CRDT Collaborative Merge & Assembly Utilities (Bates Numbering, Page Ra
   assert.equal(p90.y, 30 + (700 - 60 - 24));
   assert.equal(p90.rotateDegrees, 90);
 });
+
+test('9. NativeEditor: font family detection, paragraph line reflow & content-stream rewriting', () => {
+  assert.equal(VPCore.NativeEditor.detectFontFamily('TimesNewRomanPSMT'), 'Times');
+  assert.equal(VPCore.NativeEditor.detectFontFamily('Courier-Bold'), 'Courier');
+  assert.equal(VPCore.NativeEditor.detectFontFamily('ArialMT'), 'Helvetica');
+
+  const lines = VPCore.NativeEditor.reflowParagraphLines(
+    'This is a long PDF paragraph that needs to be reflowed cleanly across narrow column boundaries without clipping.',
+    140,
+    12
+  );
+  assert.ok(lines.length >= 4);
+  assert.ok(lines.every(l => l.length <= 28));
+
+  const stream = 'BT /F1 12 Tf 72 720 Td (Original Contract Clause) Tj ET';
+  const rw = VPCore.NativeEditor.rewriteStreamTextRuns(stream, [
+    { originalText: 'Original Contract Clause', newText: 'Amended Contract Clause (2026)' }
+  ]);
+  assert.equal(rw.replacedCount, 1);
+  assert.ok(rw.stream.includes('(Amended Contract Clause \\(2026\\)) Tj'));
+});
+
+test('10. OfficeConverter: valid OpenXML ZIP packages for Word (.docx), Excel (.xlsx), and PowerPoint (.pptx)', () => {
+  const samplePages = [
+    {
+      pageNumber: 1,
+      items: [
+        { str: 'QUARTERLY FINANCIAL REPORT', transform: [18, 0, 0, 18, 50, 740] },
+        { str: 'Revenue', transform: [12, 0, 0, 12, 50, 680] },
+        { str: '125000.50', transform: [12, 0, 0, 12, 220, 680] }
+      ]
+    }
+  ];
+
+  const docx = VPCore.OfficeConverter.exportToDocxBytes(samplePages, 'Financial Report');
+  assert.equal(docx[0], 0x50); // 'P'
+  assert.equal(docx[1], 0x4b); // 'K'
+  const docxStr = new TextDecoder('utf-8').decode(docx);
+  assert.ok(docxStr.includes('word/document.xml'));
+  assert.ok(docxStr.includes('<w:tbl>'));
+  assert.ok(docxStr.includes('QUARTERLY FINANCIAL REPORT'));
+
+  const xlsx = VPCore.OfficeConverter.exportToXlsxBytes(samplePages, 'Q1 Sheet');
+  assert.equal(xlsx[0], 0x50);
+  assert.equal(xlsx[1], 0x4b);
+  const xlsxStr = new TextDecoder('utf-8').decode(xlsx);
+  assert.ok(xlsxStr.includes('xl/worksheets/sheet1.xml'));
+  assert.ok(xlsxStr.includes('<v>125000.5</v>'));
+
+  const pptx = VPCore.OfficeConverter.exportToPptxBytes(samplePages, 'Q1 Deck');
+  assert.equal(pptx[0], 0x50);
+  assert.equal(pptx[1], 0x4b);
+  const pptxStr = new TextDecoder('utf-8').decode(pptx);
+  assert.ok(pptxStr.includes('ppt/slides/slide1.xml'));
+});
+
+test('11. CryptoSign & Archival: ECDSA-P256-SHA256 signing, tamper detection & PDF/A-2b compliance', async () => {
+  const samplePdf = new TextEncoder().encode('%PDF-1.7\n1 0 obj << /Type /Catalog >> endobj\n' + VPCore.Archival.buildPdfAXmpPacket({ title: 'Legal Archive', author: 'VP Reader', part: '2', conformance: 'B' }) + '\n%%EOF');
+
+  const pdfaCheck = VPCore.Archival.validatePdfACompliance(samplePdf);
+  assert.equal(pdfaCheck.compliant, true);
+  assert.equal(pdfaCheck.profile, 'PDF/A-2b');
+
+  const identity = await VPCore.CryptoSign.generateSignerIdentity({
+    name: 'Dr. Alice Vance',
+    email: 'alice@vpreader.org',
+    reason: 'Regulatory Approval'
+  });
+  assert.equal(identity.algorithm, 'ECDSA-P256-SHA256');
+  assert.equal(identity.certFingerprint.length, 40);
+
+  const { signedBytes, envelope } = await VPCore.CryptoSign.signPdfBytes(samplePdf, identity);
+  assert.equal(envelope.signerName, 'Dr. Alice Vance');
+
+  const verified = await VPCore.CryptoSign.verifyPdfBytes(signedBytes);
+  assert.equal(verified.signed, true);
+  assert.equal(verified.valid, true);
+  assert.equal(verified.tampered, false);
+  assert.equal(verified.status, 'VALID_LTV_SIGNATURE');
+
+  // Tamper with 1 byte in the base PDF content and confirm verification detects it
+  const tamperedBytes = new Uint8Array(signedBytes);
+  tamperedBytes[12] = 0x39;
+  const tamperedCheck = await VPCore.CryptoSign.verifyPdfBytes(tamperedBytes);
+  assert.equal(tamperedCheck.signed, true);
+  assert.equal(tamperedCheck.valid, false);
+  assert.equal(tamperedCheck.tampered, true);
+  assert.equal(tamperedCheck.status, 'TAMPERED_CONTENT');
+});

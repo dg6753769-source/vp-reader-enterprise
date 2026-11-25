@@ -4,10 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>VP Reader — Enterprise PDF &amp; Document Productivity Suite</title>
-<link rel="stylesheet" href="styles.css?v=20">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f1116">
+<link rel="stylesheet" href="styles.css?v=22">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" onerror="this.onerror=null;this.src='vendor/pdf.min.js'"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" onerror="this.onerror=null;this.src='vendor/pdf-lib.min.js'"></script>
-<script src="src/core-engine.js?v=20"></script>
+<script src="src/core-engine.js?v=22"></script>
 </head>
 <body class="dark">
 
@@ -35,6 +37,10 @@
     </div>
     <div class="nav-search"><span class="ni" data-icon="search"></span><input id="homeActionSearch" placeholder="Search Actions (or Ctrl+K)"></div>
     <div class="nav-actions" id="homeActionsList">
+      <div class="nav-item sm" data-act="editNativeText"><span class="ni" data-icon="edit"></span> Edit Native PDF Text</div>
+      <div class="nav-item sm" data-act="officeConvert"><span class="ni" data-icon="file"></span> Export DOCX / XLSX / PPTX</div>
+      <div class="nav-item sm" data-act="cryptoSign"><span class="ni" data-icon="signature"></span> Cryptographic X.509 Sign</div>
+      <div class="nav-item sm" data-act="pdfaConvert"><span class="ni" data-icon="save"></span> PDF/A-2b Archival &amp; Optimize</div>
       <div class="nav-item sm" data-act="images"><span class="ni" data-icon="images"></span> Convert to Image</div>
       <div class="nav-item sm" data-act="img2pdf"><span class="ni" data-icon="file"></span> Images to PDF</div>
       <div class="nav-item sm" data-act="combine"><span class="ni" data-icon="combine"></span> Combine / Merge</div>
@@ -148,6 +154,11 @@
       <button id="btnPrint" class="cmd" title="Print with Annotations (Ctrl+P)"><span class="ic" data-icon="print"></span><span class="lb">Print</span></button>
       <div class="cmd dropdown" id="actionsBtn" title="Document Assembly, Redaction, Forms &amp; Export"><span class="ic" style="color:var(--accent)" data-icon="actions"></span><span class="lb">Actions</span><span class="caret">▾</span>
         <div class="menu" id="actionsMenu">
+          <div class="mi" data-act="editNativeText"><span class="mic">✏️</span> Edit Native PDF Text &amp; Images In-Place</div>
+          <div class="mi" data-act="officeConvert"><span class="mic">📊</span> Export Word (.docx) / Excel (.xlsx) / PowerPoint (.pptx)…</div>
+          <div class="mi" data-act="cryptoSign"><span class="mic">🔏</span> Cryptographic Digital Signature (X.509 / SHA-256)…</div>
+          <div class="mi" data-act="pdfaConvert"><span class="mic">🏛️</span> Convert to PDF/A-2b (ISO 19005-2) &amp; Smart Compress…</div>
+          <div class="msep"></div>
           <div class="mi" data-act="extract"><span class="mic">🗂️</span> Document Assembly Studio…</div>
           <div class="mi" data-act="combine"><span class="mic">🔗</span> Combine / Merge PDFs…</div>
           <div class="mi" data-act="split"><span class="mic">🔪</span> Split PDF (Range / Bookmarks / Size)…</div>
@@ -162,7 +173,7 @@
           <div class="msep"></div>
           <div class="mi" data-act="ocr"><span class="mic">🔍</span> Run On-Device OCR (Searchable Layer)…</div>
           <div class="mi" data-act="textstamp"><span class="mic">🔤</span> Text Stamp / Watermark…</div>
-          <div class="mi" data-act="imagestamp"><span class="mic">🖼️</span> Image Stamp…</div>
+          <div class="mi" data-act="imagestamp"><span class="mic">🖼️</span> Image Stamp / Replace Image…</div>
           <div class="mi" data-act="pagenums"><span class="mic">#️⃣</span> Quick Page Numbers</div>
           <div class="mi" data-act="compress"><span class="mic">🗜️</span> Compress &amp; Optimize PDF</div>
           <div class="msep"></div>
@@ -192,6 +203,7 @@
     <div class="ribbon-inner">
       <button class="tool close" id="ribbonClose" title="Exit Annotation Mode"><span class="ic" data-icon="close"></span><span class="lb">Done</span></button>
       <div class="rb-sep"></div>
+      <button class="tool" data-tool="nativeEdit" title="Click existing PDF paragraphs to edit native text runs in place or replace images"><span class="ic" data-icon="edit"></span><span class="lb">Edit PDF Text</span></button>
       <button class="tool" data-tool="multiselect" title="Select, Move &amp; Inspect Annotations"><span class="ic" data-icon="multiselect"></span><span class="lb">Select</span></button>
       <button class="tool" data-tool="hand" title="Pan / Hand Tool"><span class="ic" data-icon="pan"></span><span class="lb">Pan</span></button>
       <div class="rb-sep"></div>
@@ -244,6 +256,7 @@
     <div class="tabs-inner" id="tabsInner"></div>
     <button id="tabAdd" class="tabadd" title="Open another PDF">+</button>
     <div class="tabstrip-right">
+      <span id="cryptoSigBadge" class="review-badge hidden" title="Click to inspect Cryptographic Digital Signature &amp; SHA-256 Digest">🔏 Unsigned</span>
       <span id="docReviewBadge" class="review-badge" title="Click to change document review status">Status: In Review</span>
     </div>
   </div>
