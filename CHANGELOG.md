@@ -1,5 +1,25 @@
 # Changelog — VP Reader Enterprise
 
+## [2.1.0] — UI/UX & Visual Craft Overhaul
+
+### Highlights
+- **Semantic Design Token System & Themes (`styles.css`):**
+  - Unified surface, border, text, accent, radius, and elevation tokens (`--bg-app`, `--bg-surface`, `--bg-elevated`, `--bg-hover`, `--border-subtle`, `--border-strong`, `--text-primary`, `--text-secondary`, `--text-muted`, `--accent`, `--accent-soft`, `--shadow-sm/md/lg`, `--radius-sm/md/lg`) across **Light**, **Dark** (deep slate), **Sepia** (archival paper), and **High-Contrast** themes with tabular numerals (`font-variant-numeric: tabular-nums`) and custom scrollbars.
+- **Home Dashboard & Recent Documents Polish (`index.html`, `styles.css`, `app.js`):**
+  - Added live recent-document search filtering (`#homeRecentFilter`), view mode switcher (`List`, `Small Tiles`, `Large Tiles`, `Covers`), quick-action buttons (**Images to PDF**, **Merge PDFs**, **Open PDF**), compact dropzone banner (`#homeDrop`), 3:4 aspect-ratio thumbnails with page-count/timestamp badges, and hover-revealed **Pin (`📌`)** / **Remove (`✕`)** actions.
+- **Workspace Top Chrome, Tab Strip, Annotation Ribbon & Bottom HUD (`index.html`, `styles.css`, `app.js`):**
+  - Single-row primary toolbar (`#cmdbar`) with logical divider groups, inline zoom cluster, and responsive label collapsing.
+  - Horizontal-scrolling browser tab strip (`#tabstrip`) with active accent indicator and unsaved-changes dot (`.unsaved-dot`).
+  - Contextual single-row annotation ribbon (`#ribbon`) with inline color swatches (`#ribbonSwatches`), stroke width (`#ribbonStrokeWidth`), and opacity (`#ribbonOpacity`) controls.
+  - Translucent floating bottom HUD (`#pagePill`, `#zoomPill`) with `Prev`/`Next` page navigation, editable page jump, zoom controls, TTS, and Presentation mode.
+- **Resizable Sidebar, Modal Ergonomics & Stacked Toasts (`index.html`, `styles.css`, `app.js`):**
+  - Resizable left sidebar (`#sidebarResizer`) with automatic `Fit Width`/`Fit Page` viewport reflow via `ResizeObserver`, segmented icon+label tabs, color-coded annotation cards with status pills, and one-click empty-state actions.
+  - Unified modal backdrop blur, sticky footer action bars, `Tab` focus trapping, `Escape` dismissal, and a stacked bottom-right toast notification system (`#toastHost` supporting `info`, `success`, `warning`, and `error`).
+- **Expanded Headless Chromium E2E Verification (`tests/e2e-browser.test.js`):**
+  - Added automated headless browser assertions verifying single-row primary toolbar geometry, zero horizontal overflow, inline ribbon swatches/stroke/opacity controls, bottom HUD navigation, recent document filtering/pinning, stacked toasts, and Light/Dark/Sepia/High-Contrast theme tokens.
+
+---
+
 ## [v2.0.0] — Enterprise PDF & Document Productivity Suite
 
 ### Highlights
