@@ -542,6 +542,89 @@ test('E2E Browser Smoke & 4 Challenging Real-World PDFs (Scanned OCR, Rotated/Cr
     assert.ok(stressResult.renderStats.cancelled >= 1, 'In-flight RenderTasks were cancelled cleanly on rapid zoom change');
     assert.equal(stressResult.tab0Name, 'scanned-invoice.pdf');
     assert.equal(stressResult.tab3Name, 'stress-60.pdf');
+
+    // Test E: UI/UX Craft, Layout Geometry, Themes, Inline Ribbon Swatches, HUD Navigation & Recent Filter/Pin
+    const uiCraftResult = await cdp.evaluate(`(async () => {
+      // 1. Check bottom HUD Prev / Next buttons
+      goToPage(10);
+      const pgBefore = activeDoc().currentPage;
+      document.getElementById('btnPageNext').click();
+      const pgAfterNext = activeDoc().currentPage;
+      document.getElementById('btnPagePrev').click();
+      const pgAfterPrev = activeDoc().currentPage;
+
+      // 2. Check Annotation Ribbon inline swatches & zero wrapping
+      enterEditMode();
+      const ribbonSwatchesCount = document.querySelectorAll('#ribbonSwatches .rb-swatch').length;
+      if (ribbonSwatchesCount > 1) {
+        document.querySelectorAll('#ribbonSwatches .rb-swatch')[2].click();
+      }
+      const selectedColorAfterSwatch = state.color;
+      exitEditMode();
+
+      // 3. Check Themes (Light, Sepia, High-Contrast, Dark) & Design Tokens
+      applyTheme('light');
+      const lightBg = getComputedStyle(document.body).getPropertyValue('--bg-app').trim();
+      applyTheme('sepia');
+      const sepiaBg = getComputedStyle(document.body).getPropertyValue('--bg-app').trim();
+      applyTheme('high-contrast');
+      const hcBg = getComputedStyle(document.body).getPropertyValue('--bg-app').trim();
+      applyTheme('dark');
+      const darkBg = getComputedStyle(document.body).getPropertyValue('--bg-app').trim();
+
+      // 4. Check Stacked Toast System
+      toast('Saved document successfully ✔', 4000);
+      const toastCardCount = document.querySelectorAll('#toastHost .toast-card.success').length;
+
+      // 5. Check Home Screen Recent Filter & Pinning + Zero Horizontal Overflow
+      goHome();
+      togglePinRecent('complex-contract.pdf');
+      const pinnedList = getPinnedRecents();
+      const firstCardTitle = document.querySelector('#recentGrid .recent-card')?.getAttribute('title') || '';
+
+      const filterInput = document.getElementById('homeRecentFilter');
+      filterInput.value = 'rotated';
+      filterInput.dispatchEvent(new Event('input'));
+      const filteredCardCount = document.querySelectorAll('#recentGrid .recent-card').length;
+      filterInput.value = '';
+      filterInput.dispatchEvent(new Event('input'));
+      const unfilteredCardCount = document.querySelectorAll('#recentGrid .recent-card').length;
+
+      const noHorizontalOverflow = document.documentElement.scrollWidth <= window.innerWidth;
+
+      return {
+        pgBefore,
+        pgAfterNext,
+        pgAfterPrev,
+        ribbonSwatchesCount,
+        selectedColorAfterSwatch,
+        lightBg,
+        sepiaBg,
+        hcBg,
+        darkBg,
+        toastCardCount,
+        isPinned: pinnedList.includes('complex-contract.pdf'),
+        firstCardTitle,
+        filteredCardCount,
+        unfilteredCardCount,
+        noHorizontalOverflow
+      };
+    })()`);
+
+    assert.equal(uiCraftResult.pgBefore, 10);
+    assert.equal(uiCraftResult.pgAfterNext, 11);
+    assert.equal(uiCraftResult.pgAfterPrev, 10);
+    assert.equal(uiCraftResult.ribbonSwatchesCount, 7);
+    assert.equal(uiCraftResult.selectedColorAfterSwatch, '#fdd835');
+    assert.ok(uiCraftResult.lightBg && uiCraftResult.sepiaBg && uiCraftResult.hcBg && uiCraftResult.darkBg);
+    assert.notEqual(uiCraftResult.lightBg, uiCraftResult.darkBg);
+    assert.notEqual(uiCraftResult.sepiaBg, uiCraftResult.lightBg);
+    assert.ok(uiCraftResult.toastCardCount >= 1);
+    assert.equal(uiCraftResult.isPinned, true);
+    assert.equal(uiCraftResult.firstCardTitle, 'complex-contract.pdf');
+    assert.equal(uiCraftResult.filteredCardCount, 1);
+    assert.equal(uiCraftResult.unfilteredCardCount, 4);
+    assert.equal(uiCraftResult.noHorizontalOverflow, true);
   } finally {
     if (cdp) await cdp.close();
     server.close();

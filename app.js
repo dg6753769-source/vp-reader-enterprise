@@ -136,10 +136,30 @@ const collabChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastCha
 const activeDoc = () => state.docs[state.active] || null;
 
 /* ---------------- helpers ---------------- */
-function toast(msg, ms = 2500) {
+function toast(msg, ms = 2600, kind = '') {
   const t = $('toast');
-  t.textContent = msg; t.classList.remove('hidden');
-  clearTimeout(t._timer); t._timer = setTimeout(() => t.classList.add('hidden'), ms);
+  if (t) {
+    t.textContent = msg;
+    t.classList.remove('hidden');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.add('hidden'), ms);
+  }
+  const host = $('toastHost');
+  if (!host) return;
+  let type = kind;
+  if (!type) {
+    if (/✔|saved|complete|exported|restored|applied|ready/i.test(msg)) type = 'success';
+    else if (/failed|error|cannot|invalid/i.test(msg)) type = 'error';
+    else if (/redact|clear|removed|delete/i.test(msg)) type = 'warning';
+    else type = 'info';
+  }
+  const card = document.createElement('div');
+  card.className = 'toast-card ' + type;
+  const iconChar = type === 'success' ? '✔' : (type === 'error' ? '✕' : (type === 'warning' ? '⚠' : '●'));
+  card.innerHTML = `<span class="tc-ic">${iconChar}</span><span>${esc(String(msg))}</span>`;
+  host.appendChild(card);
+  while (host.children.length > 4) host.firstElementChild.remove();
+  setTimeout(() => { if (card.parentNode) card.remove(); }, ms);
 }
 function hexToRgb(hex) {
   hex = hex || '#000000';
@@ -219,7 +239,7 @@ async function openBytes(bytes, name, skipSessionSave) {
   }
   const doc = await loadDocData(bytes, name);
   state.docs.push(doc);
-  addRecent(name);
+  addRecent(name, doc.pdf ? doc.pdf.numPages : 0);
   if (typeof VPCore !== 'undefined' && VPCore.Storage) {
     VPCore.Storage.saveDocumentRecord({
       id: doc.fingerprint, fileName: doc.fileName, bytes: doc.bytes,
@@ -284,11 +304,14 @@ function closeDoc(i) {
 
 function renderTabs() {
   const strip = $('tabsInner');
+  if (!strip) return;
   strip.innerHTML = '';
   state.docs.forEach((d, i) => {
     const t = document.createElement('div');
-    t.className = 'doctab' + (i === state.active ? ' active' : '');
-    t.innerHTML = `<span class="dot" data-icon="file"></span><span class="tt">${esc(d.fileName)}</span><span class="tx" title="Close">✕</span>`;
+    const isModified = (Array.isArray(d.annotations) && d.annotations.length > 0) || (Array.isArray(d.undoStack) && d.undoStack.length > 0);
+    t.className = 'doctab' + (i === state.active ? ' active' : '') + (isModified ? ' modified' : '');
+    t.title = d.fileName + (d.pdf ? ` (${d.pdf.numPages} pages)` : '');
+    t.innerHTML = `<span class="dot" data-icon="file"></span><span class="tt">${esc(d.fileName)}</span><span class="unsaved-dot" title="Contains annotations / edits"></span><span class="tx" title="Close tab">✕</span>`;
     t.querySelector('.tt').addEventListener('click', () => { if (i !== state.active) activateDoc(i); });
     t.querySelector('.dot').addEventListener('click', () => { if (i !== state.active) activateDoc(i); });
     t.querySelector('.tx').addEventListener('click', (e) => { e.stopPropagation(); closeDoc(i); });
@@ -303,12 +326,26 @@ function goHome() {
   renderRecent();
 }
 
-/* recents (names + optional thumbnail dataURL) */
+/* recents (names + metadata + pins + optional thumbnail dataURL) */
 function getRecent() { return JSON.parse(localStorage.getItem('vpr-recent') || '[]'); }
 function getThumbs() { try { return JSON.parse(localStorage.getItem('vpr-thumbs') || '{}'); } catch (e) { return {}; } }
-function addRecent(name) {
-  let r = [name, ...getRecent().filter(x => x !== name)].slice(0, 21);
+function getRecentMeta() { try { return JSON.parse(localStorage.getItem('vpr-recent-meta') || '{}'); } catch (e) { return {}; } }
+function getPinnedRecents() { try { return JSON.parse(localStorage.getItem('vpr-pinned') || '[]'); } catch (e) { return []; } }
+function togglePinRecent(name) {
+  const pins = new Set(getPinnedRecents());
+  if (pins.has(name)) pins.delete(name); else pins.add(name);
+  localStorage.setItem('vpr-pinned', JSON.stringify([...pins]));
+  renderRecent();
+}
+function addRecent(name, pagesCount) {
+  let r = [name, ...getRecent().filter(x => x !== name)].slice(0, 24);
   localStorage.setItem('vpr-recent', JSON.stringify(r));
+  const meta = getRecentMeta();
+  meta[name] = {
+    pages: pagesCount || (meta[name] && meta[name].pages) || 0,
+    openedAt: Date.now()
+  };
+  try { localStorage.setItem('vpr-recent-meta', JSON.stringify(meta)); } catch (_) {}
 }
 /* render first page → cache thumbnail for the home grid */
 async function cacheHomeThumb(doc) {
@@ -327,18 +364,72 @@ async function cacheHomeThumb(doc) {
 let homeSelecting = false; const homeSel = new Set();
 let homeView = localStorage.getItem('vpr-homeview') || 'small';
 
+function formatRecentDate(ts) {
+  if (!ts) return 'Local';
+  const diffMin = Math.floor((Date.now() - ts) / 60000);
+  if (diffMin < 1) return 'Just now';
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  return new Date(ts).toLocaleDateString([], { month: 'short', day: 'numeric' });
+}
+
 function renderRecent() {
   const grid = $('recentGrid');
+  if (!grid) return;
   grid.className = homeView;
-  const r = getRecent(), thumbs = getThumbs();
-  if (!r.length) { grid.innerHTML = '<div class="recent-empty">No recent documents yet. Open a PDF or click "Load Sample PDF" to get started.</div>'; return; }
+  const filterQ = ($('homeRecentFilter') && $('homeRecentFilter').value || '').toLowerCase().trim();
+  const rawList = getRecent();
+  const thumbs = getThumbs();
+  const metaMap = getRecentMeta();
+  const pinnedSet = new Set(getPinnedRecents());
+
+  if (!rawList.length) {
+    grid.innerHTML = '<div class="recent-empty">No recent documents yet. Drag &amp; drop a PDF above, click <b>Open PDF</b>, or select <b>Load Sample PDF</b> in the sidebar to begin.</div>';
+    return;
+  }
+
+  const sorted = [...rawList].sort((a, b) => (pinnedSet.has(b) ? 1 : 0) - (pinnedSet.has(a) ? 1 : 0));
+  const filtered = filterQ ? sorted.filter(n => n.toLowerCase().includes(filterQ)) : sorted;
+
+  if (!filtered.length) {
+    grid.innerHTML = `<div class="recent-empty">No recent documents matching "<b>${esc(filterQ)}</b>".</div>`;
+    return;
+  }
+
   grid.innerHTML = '';
-  r.forEach(name => {
+  filtered.forEach(name => {
+    const isPinned = pinnedSet.has(name);
+    const m = metaMap[name] || {};
     const c = document.createElement('div');
-    c.className = 'recent-card' + (homeSel.has(name) ? ' selected' : '');
+    c.className = 'recent-card' + (homeSel.has(name) ? ' selected' : '') + (isPinned ? ' pinned' : '');
+    c.title = name;
     const t = thumbs[name];
-    c.innerHTML = `<div class="recent-thumb">${t ? `<img src="${t}" alt="">` : '<span class="ph" data-icon="file"></span>'}<span class="badge"><span data-icon="save" style="font-size:9px"></span>OPFS/IDB</span></div><div class="recent-name">${esc(name)}</div><span class="sel-check" data-icon="check"></span>`;
-    c.addEventListener('click', async () => {
+    const pagesLabel = m.pages ? `${m.pages} pg${m.pages > 1 ? 's' : ''}` : 'PDF';
+    const timeLabel = formatRecentDate(m.openedAt);
+    c.innerHTML = `
+      <div class="recent-thumb">
+        ${t ? `<img src="${t}" alt="">` : '<span class="ph" data-icon="file"></span>'}
+        <div class="card-actions">
+          <button class="card-act-btn pin-btn ${isPinned ? 'pinned' : ''}" data-cardact="pin" title="${isPinned ? 'Unpin document' : 'Pin to top'}">📌</button>
+          <button class="card-act-btn" data-cardact="remove" title="Remove from recent list">✕</button>
+        </div>
+        <span class="badge"><span data-icon="save" style="font-size:9px"></span>${isPinned ? 'Pinned · ' : ''}OPFS/IDB</span>
+      </div>
+      <div class="recent-info">
+        <div class="recent-name" title="${esc(name)}">${esc(name)}</div>
+        <div class="recent-meta"><span>${esc(pagesLabel)}</span><span>${esc(timeLabel)}</span></div>
+      </div>
+      <span class="sel-check" data-icon="check"></span>`;
+    c.addEventListener('click', async (ev) => {
+      const actBtn = ev.target.closest && ev.target.closest('[data-cardact]');
+      if (actBtn) {
+        ev.stopPropagation();
+        const act = actBtn.dataset.cardact;
+        if (act === 'pin') { togglePinRecent(name); toast(isPinned ? `Unpinned "${name}"` : `Pinned "${name}" to top`); }
+        else if (act === 'remove') { removeFromRecent([name]); renderRecent(); toast(`Removed "${name}" from recents`); }
+        return;
+      }
       if (homeSelecting) { const on = homeSel.has(name); on ? homeSel.delete(name) : homeSel.add(name); c.classList.toggle('selected', !on); updateSelCount(); return; }
       const openIdx = state.docs.findIndex(d => d.fileName === name);
       if (openIdx !== -1) { await activateDoc(openIdx); return; }
@@ -366,7 +457,9 @@ function exitSelect() { homeSelecting = false; homeSel.clear(); $('home').classL
 function removeFromRecent(names) {
   const set = new Set(names);
   localStorage.setItem('vpr-recent', JSON.stringify(getRecent().filter(n => !set.has(n))));
+  localStorage.setItem('vpr-pinned', JSON.stringify(getPinnedRecents().filter(n => !set.has(n))));
   const map = getThumbs(); names.forEach(n => delete map[n]); localStorage.setItem('vpr-thumbs', JSON.stringify(map));
+  const meta = getRecentMeta(); names.forEach(n => delete meta[n]); localStorage.setItem('vpr-recent-meta', JSON.stringify(meta));
 }
 function homeMoreAction(act) {
   if (act === 'removeAll') { if (getRecent().length && confirm('Remove all recent documents from the list?')) { localStorage.setItem('vpr-recent', '[]'); localStorage.setItem('vpr-thumbs', '{}'); exitSelect(); toast('Recent list cleared'); } }
@@ -928,15 +1021,22 @@ function persistAnnotations(doc) {
 
 const ANNOT_LABELS = { ink: 'Pen', highlighter: 'Highlighter', line: 'Line', arrow: 'Arrow', rect: 'Rectangle', ellipse: 'Ellipse', cloud: 'Cloud', polygon: 'Polygon', redact: 'Redaction', highlight: 'Highlight', underline: 'Underline', strike: 'Strikethrough', squiggly: 'Squiggly', text: 'Text', callout: 'Callout', note: 'Note', signature: 'Signature', measure: 'Measurement', rubberstamp: 'Stamp' };
 function refreshAnnotList() {
-  const box = $('annots'); const doc = activeDoc(); if (!doc) return;
-  if (!doc.annotations.length) { box.innerHTML = '<div class="panel-empty">No annotations yet</div>'; return; }
+  if (typeof renderTabs === 'function') renderTabs();
+  const box = $('annots'); const doc = activeDoc(); if (!doc || !box) return;
+  if (!doc.annotations.length) { box.innerHTML = '<div class="panel-empty">No annotations yet.<br><span style="font-size:11px;opacity:.75">Click <b>Annotate</b> in the top bar or select text to highlight.</span></div>'; return; }
   box.innerHTML = '';
   for (const a of doc.annotations) {
     const d = document.createElement('div'); d.className = 'an-item';
-    const stBadge = a.status ? ` <span style="font-size:10px;opacity:.75">[${esc(a.status)}]</span>` : '';
-    const replyCnt = Array.isArray(a.replies) && a.replies.length ? ` · 💬${a.replies.length}` : '';
-    const extraInfo = a.type === 'measure' ? `<div>📏 ${esc(measureLabel(a))}</div>` : (a.type === 'redact' ? `<div>🛡️ Reason: ${esc(a.reason || 'REDACTED')}</div>` : (a.text ? `<div>${esc(a.text.slice(0, 70))}</div>` : ''));
-    d.innerHTML = `<span class="an-del" title="Delete">✕</span><span class="an-swatch" style="background:${a.color}"></span><span class="an-type">${ANNOT_LABELS[a.type] || a.type}</span> · p.${a.page}${stBadge}${replyCnt}${extraInfo}`;
+    d.style.borderLeftColor = a.color || 'var(--accent)';
+    const st = a.status || 'Open';
+    const stBadge = ` <span class="an-status-pill" data-st="${esc(st)}">${esc(st)}</span>`;
+    const replyCnt = Array.isArray(a.replies) && a.replies.length ? ` · 💬 ${a.replies.length}` : '';
+    const extraInfo = a.type === 'measure'
+      ? `<div style="margin-top:3px;font-variant-numeric:tabular-nums">📏 ${esc(measureLabel(a))}</div>`
+      : (a.type === 'redact'
+        ? `<div style="margin-top:3px">🛡️ Reason: ${esc(a.reason || 'REDACTED')}</div>`
+        : (a.text ? `<div style="margin-top:3px;color:var(--text-secondary)">${esc(a.text.slice(0, 80))}</div>` : ''));
+    d.innerHTML = `<span class="an-del" title="Delete annotation">✕</span><span class="an-swatch" style="background:${a.color}"></span><span class="an-type">${ANNOT_LABELS[a.type] || a.type}</span> · p.${a.page}${stBadge}${replyCnt}${extraInfo}`;
     d.querySelector('.an-del').addEventListener('click', e => { e.stopPropagation(); removeAnnotation(a); });
     d.addEventListener('click', () => goToPage(a.page));
     box.appendChild(d);
@@ -1256,6 +1356,20 @@ function buildStylePop() {
     s.addEventListener('click', () => setStyleColor(c));
     sw.appendChild(s);
   });
+  // inline ribbon quick swatches
+  const rsw = $('ribbonSwatches');
+  if (rsw) {
+    rsw.innerHTML = '';
+    SWATCH_COLORS.slice(0, 7).forEach(c => {
+      const dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className = 'rb-swatch' + (c === state.color ? ' active' : '');
+      dot.style.background = c;
+      dot.title = 'Set color ' + c;
+      dot.addEventListener('click', (e) => { e.stopPropagation(); setStyleColor(c); });
+      rsw.appendChild(dot);
+    });
+  }
   // thickness chips
   const tc = $('spThick'); tc.innerHTML = '';
   THICK_CHIPS.forEach(v => { const c = document.createElement('button'); c.className = 'sp-chip' + (v === state.strokeWidth ? ' active' : ''); c.textContent = v; c.addEventListener('click', () => setStyleThick(v)); tc.appendChild(c); });
@@ -1277,6 +1391,7 @@ function setStyleThick(v) { state.strokeWidth = v; $('spThickSlider').value = v;
 function setStyleOpacity(o) { state.opacity = o; $('spOpSlider').value = Math.round(o * 100); refreshStyleActive(); updateStylePreview(); syncStyleUI(); }
 function refreshStyleActive() {
   document.querySelectorAll('#spSwatches .sp-swatch').forEach((el, i) => el.classList.toggle('active', SWATCH_COLORS[i] === state.color));
+  document.querySelectorAll('#ribbonSwatches .rb-swatch').forEach((el, i) => el.classList.toggle('active', SWATCH_COLORS[i] === state.color));
   document.querySelectorAll('#spThick .sp-chip').forEach((el, i) => el.classList.toggle('active', THICK_CHIPS[i] === state.strokeWidth));
   document.querySelectorAll('#spOpacity .sp-chip').forEach((el, i) => el.classList.toggle('active', OPACITY_CHIPS[i] / 100 === state.opacity));
 }
@@ -1322,8 +1437,9 @@ function goToPage(n) {
   if (settings.rememberPage) localStorage.setItem('vpr-lastpage-' + doc.fingerprint, n);
   $('btnBookmark').classList.toggle('active', doc.bookmarks.includes(n));
   if (state.viewMode === 'single') { applyViewMode(); renderPage(n); $('viewerWrap').scrollTop = 0; }
-  else { const p = state.pages[n - 1]; if (p) p.container.scrollIntoView(state.viewMode === 'horizontal' ? { inline: 'center', block: 'nearest', behavior: 'smooth' } : { block: 'start', behavior: 'smooth' }); }
+  else { const p = state.pages[n - 1]; if (p) p.container.scrollIntoView(state.viewMode === 'horizontal' ? { inline: 'center', block: 'nearest', behavior: 'auto' } : { block: 'start', behavior: 'auto' }); }
   markCurrentThumb();
+  recycleDistantCanvases();
   if (typeof isMobile === 'function' && isMobile() && $('sidebar').classList.contains('open')) { $('sidebar').classList.remove('open'); $('sidebarBackdrop').classList.remove('show'); }
 }
 function updateZoomLabel() { $('zoomLabel').textContent = Math.round(state.scale * 100) + '%'; }
@@ -1433,7 +1549,13 @@ async function collectDocumentTextItems(doc) {
 
 function refreshBookmarks() {
   const box = $('bookmarks'); const doc = activeDoc();
-  if (!doc.bookmarks.length) { box.innerHTML = '<div class="panel-empty">No bookmarks. Use the ☆ on the page pill to add one.</div>'; return; }
+  if (!box || !doc) return;
+  if (!doc.bookmarks.length) {
+    box.innerHTML = `<div class="panel-empty">No saved bookmarks in this document.<br><button id="btnEmptyAddBookmark" class="primary-sm" style="margin-top:8px">🔖 Bookmark Page ${doc.currentPage}</button></div>`;
+    const btn = $('btnEmptyAddBookmark');
+    if (btn) btn.addEventListener('click', () => $('btnBookmark') && $('btnBookmark').click());
+    return;
+  }
   box.innerHTML = '';
   doc.bookmarks.sort((a, b) => a - b).forEach(pg => {
     const d = document.createElement('div'); d.className = 'ol-item'; d.textContent = '🔖 Page ' + pg;
@@ -2017,9 +2139,14 @@ $('annotsImportInput').addEventListener('change', async (e) => {
 $('mergeInput').addEventListener('change', async (e) => {
   const files = Array.from(e.target.files); e.target.value = ''; if (!files.length) return;
   const doc = activeDoc();
-  try { toast('Merging…'); const { PDFDocument } = PDFLib; const out = await PDFDocument.load(doc.bytes, { ignoreEncryption: true });
+  try {
+    toast('Merging…');
+    const { PDFDocument } = PDFLib;
+    const out = doc ? await PDFDocument.load(doc.bytes, { ignoreEncryption: true }) : await PDFDocument.create();
     for (const f of files) { const add = await PDFDocument.load(await f.arrayBuffer(), { ignoreEncryption: true }); (await out.copyPages(add, add.getPageIndices())).forEach(pg => out.addPage(pg)); }
-    await replaceActive(await out.save(), doc.fileName.replace(/\.pdf$/i, '') + '-merged.pdf');
+    const baseName = doc ? doc.fileName.replace(/\.pdf$/i, '') : (files[0].name.replace(/\.pdf$/i, '') || 'document');
+    if (doc) await replaceActive(await out.save(), baseName + '-merged.pdf');
+    else await openBytes(await out.save(), baseName + '-merged.pdf');
     toast('Merged ✔ — use Save to download');
   } catch (err) { toast('Merge failed: ' + err.message, 4000); }
 });
@@ -2232,10 +2359,14 @@ $('fontSize').addEventListener('input', e => state.fontSize = +e.target.value);
 
 /* page pill / zoom pill */
 $('btnPrev') && 0;
+if ($('btnPagePrev')) $('btnPagePrev').addEventListener('click', () => { if (activeDoc()) goToPage(activeDoc().currentPage - 1); });
+if ($('btnPageNext')) $('btnPageNext').addEventListener('click', () => { if (activeDoc()) goToPage(activeDoc().currentPage + 1); });
+if ($('btnPresentHud')) $('btnPresentHud').addEventListener('click', togglePresentation);
 $('pageInput').addEventListener('change', e => goToPage(parseInt(e.target.value, 10) || 1));
 $('btnZoomIn').addEventListener('click', () => setZoom(String(Math.min(5, state.scale * 1.2).toFixed(2))));
 $('btnZoomOut').addEventListener('click', () => setZoom(String(Math.max(0.2, state.scale / 1.2).toFixed(2))));
 $('btnFitWidth').addEventListener('click', () => setZoom(state.zoomMode === 'fit-width' ? '1' : 'fit-width'));
+if ($('zoomLabel')) $('zoomLabel').addEventListener('click', () => setZoom(state.zoomMode === 'fit-width' ? '1' : 'fit-width'));
 $('btnRotate').addEventListener('click', async () => { const doc = activeDoc(); if (!doc) return; doc.extraRotation = (doc.extraRotation + 90) % 360; const keep = doc.currentPage; await buildViewer(); goToPage(keep); });
 
 $('viewerWrap').addEventListener('scroll', debounce(() => {
@@ -3307,7 +3438,7 @@ if ($('setWebhookUrl')) $('setWebhookUrl').addEventListener('input', e => { sett
 
 /* reset actions */
 function clearByPrefix(prefixes) { Object.keys(localStorage).forEach(k => { if (prefixes.some(p => k.startsWith(p))) localStorage.removeItem(k); }); }
-$('resetRecents').addEventListener('click', () => { localStorage.setItem('vpr-recent', '[]'); localStorage.setItem('vpr-thumbs', '{}'); renderRecent(); toast('Recent list cleared'); });
+$('resetRecents').addEventListener('click', () => { localStorage.setItem('vpr-recent', '[]'); localStorage.setItem('vpr-thumbs', '{}'); localStorage.setItem('vpr-recent-meta', '{}'); localStorage.setItem('vpr-pinned', '[]'); renderRecent(); toast('Recent list cleared'); });
 $('resetAnnots').addEventListener('click', () => { if (!confirm('Delete all saved annotations & bookmarks?')) return; clearByPrefix(['vpr-annots-', 'vpr-bm-', 'vpr-lastpage-', 'vpr-fc-']); state.docs.forEach(d => { d.annotations = []; d.bookmarks = []; d.flashcards = []; }); if (activeDoc()) state.pages.forEach((p, i) => { drawAnnotations(i + 1); renderNotePins(i + 1); }), refreshAnnotList(); toast('Annotations deleted'); });
 $('resetAll').addEventListener('click', () => { if (!confirm('Reset VP Reader completely? This clears settings, recents and annotations.')) return; localStorage.clear(); location.reload(); });
 
@@ -3329,6 +3460,18 @@ document.querySelectorAll('#homeNav [data-act]').forEach(el => el.addEventListen
 if ($('homeActionSearch')) {
   $('homeActionSearch').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); openCommandPalette(); $('cmdPaletteInput').value = e.target.value; renderCommandPaletteList(e.target.value); }
+  });
+}
+if ($('homeRecentFilter')) {
+  $('homeRecentFilter').addEventListener('input', () => renderRecent());
+}
+if ($('btnHomeQuickImages')) {
+  $('btnHomeQuickImages').addEventListener('click', () => $('img2pdfInput').click());
+}
+if ($('btnHomeQuickMerge')) {
+  $('btnHomeQuickMerge').addEventListener('click', () => {
+    if (activeDoc()) $('mergeInput').click();
+    else { toast('Open a primary PDF first, or select multiple PDFs to merge'); $('mergeInput').click(); }
   });
 }
 
@@ -3483,6 +3626,52 @@ document.addEventListener('keydown', (e) => {
 });
 
 window.addEventListener('resize', debounce(() => { if (activeDoc() && (state.zoomMode === 'fit-width' || state.zoomMode === 'fit-page')) setZoom(state.zoomMode); }, 300));
+
+/* Sidebar drag resizer + automatic viewport ResizeObserver reflow */
+(function initSidebarResizerAndReflow() {
+  const resizer = $('sidebarResizer');
+  const sidebar = $('sidebar');
+  if (resizer && sidebar) {
+    let dragging = false;
+    resizer.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      dragging = true;
+      resizer.classList.add('dragging');
+      resizer.setPointerCapture(e.pointerId);
+    });
+    resizer.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const rect = sidebar.getBoundingClientRect();
+      const newW = Math.max(210, Math.min(480, e.clientX - rect.left));
+      document.documentElement.style.setProperty('--sidebar-width', newW + 'px');
+    });
+    const stopDrag = () => {
+      if (!dragging) return;
+      dragging = false;
+      resizer.classList.remove('dragging');
+      if (activeDoc() && (state.zoomMode === 'fit-width' || state.zoomMode === 'fit-page')) {
+        setZoom(state.zoomMode);
+      }
+    };
+    resizer.addEventListener('pointerup', stopDrag);
+    resizer.addEventListener('pointercancel', stopDrag);
+  }
+
+  if (typeof ResizeObserver !== 'undefined' && $('viewerWrap')) {
+    let lastWrapW = 0;
+    const ro = new ResizeObserver(debounce((entries) => {
+      if (!activeDoc()) return;
+      const w = entries[0] && entries[0].contentRect ? Math.round(entries[0].contentRect.width) : 0;
+      if (w > 0 && Math.abs(w - lastWrapW) > 6) {
+        lastWrapW = w;
+        if (state.zoomMode === 'fit-width' || state.zoomMode === 'fit-page') {
+          setZoom(state.zoomMode);
+        }
+      }
+    }, 180));
+    ro.observe($('viewerWrap'));
+  }
+})();
 
 $('navSettings').addEventListener('click', () => openSettings('general'));
 

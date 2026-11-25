@@ -54,9 +54,17 @@
       </div>
       <!-- normal tools -->
       <div class="home-tools" id="homeTools">
-        <div class="home-drop" id="homeDrop">Drag &amp; drop a PDF or Image, or <button id="homeOpenBtn">Open file</button></div>
-        <button class="icon-btn" id="homeSelect" title="Select"><span data-icon="check"></span></button>
-        <div class="icon-btn dropdown" id="homeViewBtn" title="View">
+        <div class="home-filter-wrap" title="Filter recent documents by title">
+          <span data-icon="search"></span>
+          <input id="homeRecentFilter" type="search" placeholder="Filter recent documents…">
+        </div>
+        <div class="home-quick-actions">
+          <button class="quick-pill" id="btnHomeQuickImages" title="Convert images to a single PDF"><span data-icon="file"></span> Images to PDF</button>
+          <button class="quick-pill" id="btnHomeQuickMerge" title="Merge multiple PDFs into one"><span data-icon="combine"></span> Merge PDFs</button>
+        </div>
+        <div class="home-drop" id="homeDrop">Drag &amp; drop PDF / Image, or <button id="homeOpenBtn">Open PDF</button></div>
+        <button class="icon-btn" id="homeSelect" title="Select multiple documents"><span data-icon="check"></span></button>
+        <div class="icon-btn dropdown" id="homeViewBtn" title="Switch layout view">
           <span data-icon="gridsmall"></span>
           <div class="menu right" id="homeViewMenu">
             <div class="mi" data-vmode="list"><span class="mic" data-icon="list"></span> List</div>
@@ -65,7 +73,7 @@
             <div class="mi" data-vmode="covers"><span class="mic" data-icon="covers"></span> Covers</div>
           </div>
         </div>
-        <div class="icon-btn dropdown" id="homeMore" title="More">
+        <div class="icon-btn dropdown" id="homeMore" title="More options">
           <span data-icon="more"></span>
           <div class="menu right" id="homeMoreMenu">
             <div class="mi" data-more="removeAll"><span class="mic" data-icon="close"></span> Remove All</div>
@@ -100,10 +108,37 @@
   <!-- command bar -->
   <div id="cmdbar">
     <div class="cmd-group">
-      <button id="btnHome" class="cmd" title="Back to Home"><span class="ic" data-icon="back"></span><span class="lb">Back</span></button>
+      <button id="btnHome" class="cmd" title="Back to Home"><span class="ic" data-icon="back"></span><span class="lb">Home</span></button>
+      <button id="btnOutline" class="cmd" title="Toggle Sidebar Panels (F4)"><span class="ic" data-icon="outline"></span><span class="lb">Panels</span></button>
+      <div class="cmd dropdown" id="viewModeBtn" title="View Modes &amp; Layout Guides"><span class="ic" data-icon="viewmode"></span><span class="lb">View</span><span class="caret">▾</span>
+        <div class="menu" id="viewModeMenu">
+          <div class="mi" data-view="continuous"><span class="mic">▤</span> Continuous scroll</div>
+          <div class="mi" data-view="single"><span class="mic">▢</span> Single page</div>
+          <div class="mi" data-view="facing"><span class="mic">▥</span> Two pages (facing)</div>
+          <div class="mi" data-view="book"><span class="mic">📖</span> Book spread (cover + facing)</div>
+          <div class="mi" data-view="horizontal"><span class="mic">▭</span> Horizontal scroll</div>
+          <div class="msep"></div>
+          <div class="mi" data-toggle="rulers"><span class="mic">📏</span> Ruler &amp; snap guides</div>
+          <div class="mi" data-toggle="grid"><span class="mic">▦</span> Alignment grid overlay</div>
+          <div class="mi" data-toggle="pinChrome"><span class="mic">📌</span> Pin toolbar (always show)</div>
+          <div class="mi" data-toggle="continuousEdit"><span class="mic">↻</span> Continuous annotation edit</div>
+          <div class="msep"></div>
+          <div class="mi" data-toggle="theme"><span class="mic">🌓</span> Toggle light / dark</div>
+          <div class="mi" data-toggle="sepia"><span class="mic">🟤</span> Sepia paper tint</div>
+          <div class="mi" data-toggle="highContrast"><span class="mic">◑</span> High-contrast mode</div>
+          <div class="mi" data-toggle="nightEye"><span class="mic">🌙</span> Night-eye warm filter</div>
+          <div class="mi" data-toggle="customTint"><span class="mic">🎨</span> Custom paper tint…</div>
+          <div class="mi" data-toggle="present"><span class="mic">⛶</span> Presentation (fullscreen)</div>
+        </div>
+      </div>
+      <div class="cmd-div"></div>
       <button id="btnSave" class="cmd" title="Save Annotated PDF (Ctrl+S)"><span class="ic" data-icon="save"></span><span class="lb">Save</span></button>
       <button id="btnSaveAs" class="cmd" title="Export / Save As"><span class="ic" data-icon="saveas"></span><span class="lb">Save As</span></button>
-      <div class="cmd dropdown" id="actionsBtn"><span class="ic" style="color:var(--blue)" data-icon="actions"></span><span class="lb">Actions</span><span class="caret">▾</span>
+      <button id="btnPrint" class="cmd" title="Print with Annotations (Ctrl+P)"><span class="ic" data-icon="print"></span><span class="lb">Print</span></button>
+      <div class="cmd-div"></div>
+      <button id="btnSearchToggle" class="cmd" title="Search in Document (Ctrl+F)"><span class="ic" data-icon="search"></span><span class="lb">Search</span></button>
+      <button id="btnEditMode" class="cmd" title="Annotation &amp; Markup Ribbon"><span class="ic" data-icon="edit"></span><span class="lb">Annotate</span></button>
+      <div class="cmd dropdown" id="actionsBtn" title="Document Assembly, Redaction, Forms &amp; Export"><span class="ic" style="color:var(--accent)" data-icon="actions"></span><span class="lb">Actions</span><span class="caret">▾</span>
         <div class="menu" id="actionsMenu">
           <div class="mi" data-act="extract"><span class="mic">🗂️</span> Document Assembly Studio…</div>
           <div class="mi" data-act="combine"><span class="mic">🔗</span> Combine / Merge PDFs…</div>
@@ -134,59 +169,38 @@
     </div>
     <div class="cmd-spacer"></div>
     <div class="cmd-group">
-      <button id="btnCmdPalette" class="cmd" title="Command Palette (Ctrl+K)"><span class="ic" data-icon="keyboard"></span><span class="lb">Commands</span></button>
-      <button id="btnAIDrawer" class="cmd free" title="Semantic AI, Citations &amp; Study Suite"><span class="ic" data-icon="pro"></span><span class="lb">AI &amp; Study</span></button>
       <button id="btnCompare" class="cmd" title="Side-by-Side Compare &amp; Visual Diff"><span class="ic" data-icon="compare"></span><span class="lb">Compare</span></button>
-      <button id="btnEditMode" class="cmd" title="Annotation &amp; Markup Ribbon"><span class="ic" data-icon="edit"></span><span class="lb">Annotate</span></button>
-      <button id="btnOutline" class="cmd" title="Toggle Sidebar Panels (F4)"><span class="ic" data-icon="outline"></span><span class="lb">Panels</span></button>
-      <button id="btnSearchToggle" class="cmd" title="Search in Document (Ctrl+F)"><span class="ic" data-icon="search"></span><span class="lb">Search</span></button>
-      <div class="cmd dropdown" id="viewModeBtn"><span class="ic" data-icon="viewmode"></span><span class="lb">View &amp; Guides</span><span class="caret">▾</span>
-        <div class="menu right" id="viewModeMenu">
-          <div class="mi" data-view="continuous"><span class="mic">▤</span> Continuous scroll</div>
-          <div class="mi" data-view="single"><span class="mic">▢</span> Single page</div>
-          <div class="mi" data-view="facing"><span class="mic">▥</span> Two pages (facing)</div>
-          <div class="mi" data-view="book"><span class="mic">📖</span> Book spread (cover + facing)</div>
-          <div class="mi" data-view="horizontal"><span class="mic">▭</span> Horizontal scroll</div>
-          <div class="msep"></div>
-          <div class="mi" data-toggle="rulers"><span class="mic">📏</span> Ruler &amp; snap guides</div>
-          <div class="mi" data-toggle="grid"><span class="mic">▦</span> Alignment grid overlay</div>
-          <div class="mi" data-toggle="pinChrome"><span class="mic">📌</span> Pin toolbar (always show)</div>
-          <div class="mi" data-toggle="continuousEdit"><span class="mic">↻</span> Continuous annotation edit</div>
-          <div class="msep"></div>
-          <div class="mi" data-toggle="theme"><span class="mic">🌓</span> Toggle light / dark</div>
-          <div class="mi" data-toggle="sepia"><span class="mic">🟤</span> Sepia paper tint</div>
-          <div class="mi" data-toggle="highContrast"><span class="mic">◑</span> High-contrast mode</div>
-          <div class="mi" data-toggle="nightEye"><span class="mic">🌙</span> Night-eye warm filter</div>
-          <div class="mi" data-toggle="customTint"><span class="mic">🎨</span> Custom paper tint…</div>
-          <div class="mi" data-toggle="present"><span class="mic">⛶</span> Presentation (fullscreen)</div>
-        </div>
-      </div>
+      <button id="btnAIDrawer" class="cmd free" title="Semantic AI, Citations &amp; Study Suite"><span class="ic" data-icon="pro"></span><span class="lb">AI &amp; Study</span></button>
       <button id="btnCollabShare" class="cmd" title="Collaborative Review &amp; Share"><span class="ic" data-icon="share"></span><span class="lb">Review</span></button>
-      <button id="btnPrint" class="cmd" title="Print with Annotations (Ctrl+P)"><span class="ic" data-icon="print"></span><span class="lb">Print</span></button>
-      <button id="btnProTop" class="cmd free" title="Enterprise Suite Overview"><span class="ic" data-icon="unlock"></span><span class="lb">Free</span></button>
+      <div class="cmd-div"></div>
+      <button id="btnCmdPalette" class="cmd" title="Command Palette (Ctrl+K)"><span class="ic" data-icon="keyboard"></span><span class="lb">Commands</span></button>
+      <button id="btnProTop" class="cmd free" title="Enterprise Suite Overview"><span class="ic" data-icon="unlock"></span><span class="lb">Suite</span></button>
     </div>
   </div>
 
   <!-- annotation ribbon (replaces command bar in edit mode) -->
   <div id="ribbon" class="hidden">
     <div class="ribbon-inner">
-      <button class="tool close" id="ribbonClose"><span class="ic" data-icon="close"></span><span class="lb">Done</span></button>
+      <button class="tool close" id="ribbonClose" title="Exit Annotation Mode"><span class="ic" data-icon="close"></span><span class="lb">Done</span></button>
       <div class="rb-sep"></div>
-      <button class="tool" data-tool="note" title="Threaded Sticky Note"><span class="ic" data-icon="sticky"></span><span class="lb">Sticky</span></button>
+      <button class="tool" data-tool="multiselect" title="Select, Move &amp; Inspect Annotations"><span class="ic" data-icon="multiselect"></span><span class="lb">Select</span></button>
+      <button class="tool" data-tool="hand" title="Pan / Hand Tool"><span class="ic" data-icon="pan"></span><span class="lb">Pan</span></button>
+      <div class="rb-sep"></div>
       <button class="tool" data-tool="highlight" title="Highlight Text"><span class="ic" data-icon="highlight"></span><span class="lb">Highlight</span></button>
       <button class="tool" data-tool="underline" title="Underline Text"><span class="ic" data-icon="underline"></span><span class="lb">Underline</span></button>
       <button class="tool" data-tool="strike" title="Strikethrough Text"><span class="ic" data-icon="strike"></span><span class="lb">Strikeout</span></button>
       <button class="tool" data-tool="squiggly" title="Squiggly Underline"><span class="ic" data-icon="squiggly"></span><span class="lb">Squiggly</span></button>
       <div class="rb-sep"></div>
-      <button class="tool" data-tool="stamp" title="Dynamic Date/Reviewer Stamp"><span class="ic" data-icon="rubber"></span><span class="lb">Stamp</span></button>
-      <button class="tool" data-tool="signature" title="Draw/Type/Upload Signature"><span class="ic" data-icon="signature"></span><span class="lb">Signature</span></button>
-      <button class="tool" data-tool="ink" title="Pressure-Sensitive Freehand Ink"><span class="ic" data-icon="ink"></span><span class="lb">Ink</span></button>
-      <button class="tool" data-tool="eraser" title="Eraser"><span class="ic" data-icon="eraser"></span><span class="lb">Eraser</span></button>
-      <button class="tool" data-tool="highlighter" title="Freehand Marker"><span class="ic" data-icon="marker"></span><span class="lb">Marker</span></button>
-      <div class="rb-sep"></div>
-      <button class="tool" data-tool="text" title="Text Box"><span class="ic" data-icon="textbox"></span><span class="lb">Text Box</span></button>
+      <button class="tool" data-tool="note" title="Threaded Sticky Note"><span class="ic" data-icon="sticky"></span><span class="lb">Note</span></button>
+      <button class="tool" data-tool="text" title="Text Box"><span class="ic" data-icon="textbox"></span><span class="lb">Text</span></button>
       <button class="tool" data-tool="callout" title="Callout Box with Leader Arrow"><span class="ic" data-icon="callout"></span><span class="lb">Callout</span></button>
-      <button class="tool" data-tool="rect" title="Rectangle"><span class="ic" data-icon="square"></span><span class="lb">Square</span></button>
+      <button class="tool" data-tool="stamp" title="Dynamic Date/Reviewer Stamp"><span class="ic" data-icon="rubber"></span><span class="lb">Stamp</span></button>
+      <button class="tool" data-tool="signature" title="Draw/Type/Upload Signature"><span class="ic" data-icon="signature"></span><span class="lb">Sign</span></button>
+      <div class="rb-sep"></div>
+      <button class="tool" data-tool="ink" title="Pressure-Sensitive Freehand Ink"><span class="ic" data-icon="ink"></span><span class="lb">Ink</span></button>
+      <button class="tool" data-tool="highlighter" title="Freehand Marker"><span class="ic" data-icon="marker"></span><span class="lb">Marker</span></button>
+      <button class="tool" data-tool="eraser" title="Eraser"><span class="ic" data-icon="eraser"></span><span class="lb">Erase</span></button>
+      <button class="tool" data-tool="rect" title="Rectangle"><span class="ic" data-icon="square"></span><span class="lb">Rect</span></button>
       <button class="tool" data-tool="ellipse" title="Ellipse / Circle"><span class="ic" data-icon="oval"></span><span class="lb">Oval</span></button>
       <button class="tool" data-tool="line" title="Line"><span class="ic" data-icon="line"></span><span class="lb">Line</span></button>
       <button class="tool" data-tool="arrow" title="Arrow"><span class="ic" data-icon="arrow"></span><span class="lb">Arrow</span></button>
@@ -195,10 +209,9 @@
       <div class="rb-sep"></div>
       <button class="tool" data-tool="measure" title="Measure Distance, Perimeter or Area"><span class="ic" data-icon="measure"></span><span class="lb">Measure</span></button>
       <button class="tool" data-tool="redact" title="Mark Area for Permanent Redaction"><span class="ic" data-icon="redact"></span><span class="lb">Redact</span></button>
-      <button class="tool" id="btnBurnRedactRibbon" title="Permanently Burn Marked Redactions"><span class="ic" data-icon="check"></span><span class="lb">Burn Redact</span></button>
+      <button class="tool" id="btnBurnRedactRibbon" title="Permanently Burn Marked Redactions"><span class="ic" data-icon="check"></span><span class="lb">Burn</span></button>
       <div class="rb-sep"></div>
-      <button class="tool" data-tool="multiselect" title="Select, Move &amp; Inspect Annotations"><span class="ic" data-icon="multiselect"></span><span class="lb">Select</span></button>
-      <button class="tool" data-tool="hand" title="Pan / Hand Tool"><span class="ic" data-icon="pan"></span><span class="lb">Pan</span></button>
+      <div id="ribbonSwatches" class="ribbon-swatches" title="Quick annotation color presets"></div>
       <div class="rb-sep"></div>
       <button class="tool" id="btnUndo" title="Undo (Ctrl+Z)"><span class="ic" data-icon="undo"></span><span class="lb">Undo</span></button>
       <button class="tool" id="btnRedo" title="Redo (Ctrl+Y)"><span class="ic" data-icon="redo"></span><span class="lb">Redo</span></button>
@@ -242,11 +255,11 @@
   <div id="body">
     <aside id="sidebar" class="hidden">
       <div id="sidebarTabs">
-        <button data-tab="thumbs" class="active" title="Page Thumbnails"><span data-icon="thumbs"></span></button>
-        <button data-tab="outline" title="Outline &amp; Auto-Headings"><span data-icon="outline"></span></button>
-        <button data-tab="annots" title="Annotations &amp; Review Threads"><span data-icon="edit"></span></button>
-        <button data-tab="bookmarks" title="Bookmarks"><span data-icon="bookmark"></span></button>
-        <button data-tab="aiPanel" title="Semantic AI, Flashcards &amp; Citations"><span data-icon="pro"></span></button>
+        <button data-tab="thumbs" class="active" title="Page Thumbnails"><span data-icon="thumbs"></span><span>Pages</span></button>
+        <button data-tab="outline" title="Outline &amp; Auto-Headings"><span data-icon="outline"></span><span>Outline</span></button>
+        <button data-tab="annots" title="Annotations &amp; Review Threads"><span data-icon="edit"></span><span>Notes</span></button>
+        <button data-tab="bookmarks" title="Saved Bookmarks"><span data-icon="bookmark"></span><span>Saved</span></button>
+        <button data-tab="aiPanel" title="Semantic AI, Flashcards &amp; Citations"><span data-icon="pro"></span><span>AI</span></button>
       </div>
       <div id="thumbs" class="sidebar-panel active"></div>
       <div id="outline" class="sidebar-panel"></div>
@@ -290,6 +303,7 @@
           <div id="citationBox" class="ai-answer-box"></div>
         </div>
       </div>
+      <div id="sidebarResizer" title="Drag to resize sidebar"></div>
     </aside>
 
     <div id="viewerHost">
@@ -325,14 +339,21 @@
   </div>
 
   <!-- floating controls -->
-  <div id="pagePill"><button id="btnBookmark" class="cbtn" title="Bookmark this page"><span data-icon="bookmark"></span></button><input id="pageInput" type="number" min="1" value="1"><span id="pageCount">/ 0</span></div>
+  <div id="pagePill">
+    <button id="btnBookmark" class="cbtn" title="Bookmark this page"><span data-icon="bookmark"></span></button>
+    <button id="btnPagePrev" class="cbtn" title="Previous Page (PageUp)">‹</button>
+    <input id="pageInput" type="number" min="1" value="1" title="Current page number">
+    <span id="pageCount">/ 0</span>
+    <button id="btnPageNext" class="cbtn" title="Next Page (PageDown)">›</button>
+  </div>
   <div id="zoomPill">
     <button class="zbtn" id="btnFitWidth" title="Fit width"><span data-icon="fitwidth"></span></button>
-    <button class="zbtn" id="btnRotate" title="Rotate"><span data-icon="rotate"></span></button>
-    <button class="zbtn" id="btnTTS" title="Read aloud"><span data-icon="tts"></span></button>
-    <span class="zlabel" id="zoomLabel">100%</span>
-    <button class="zbtn" id="btnZoomOut" title="Zoom out"><span data-icon="minus"></span></button>
-    <button class="zbtn" id="btnZoomIn" title="Zoom in"><span data-icon="plus"></span></button>
+    <button class="zbtn" id="btnRotate" title="Rotate 90°"><span data-icon="rotate"></span></button>
+    <button class="zbtn" id="btnTTS" title="Read aloud (TTS)"><span data-icon="tts"></span></button>
+    <button class="zbtn" id="btnPresentHud" title="Presentation Mode (Fullscreen)"><span data-icon="present"></span></button>
+    <button class="zbtn" id="btnZoomOut" title="Zoom out (Ctrl+-)"><span data-icon="minus"></span></button>
+    <span class="zlabel" id="zoomLabel" title="Click to toggle Fit Width / 100%">100%</span>
+    <button class="zbtn" id="btnZoomIn" title="Zoom in (Ctrl+=)"><span data-icon="plus"></span></button>
   </div>
 
   <!-- hidden legacy inputs used by properties (kept for JS) -->
@@ -588,7 +609,8 @@
   </div>
 </div>
 
+<div id="toastHost" aria-live="polite"></div>
 <div id="toast" class="hidden"></div>
-<script src="app.js?v=20"></script>
+<script src="app.js?v=21"></script>
 </body>
 </html>
