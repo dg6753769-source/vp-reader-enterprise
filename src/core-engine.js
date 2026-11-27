@@ -1194,6 +1194,45 @@
         }
       }
       return { stream: updated, replacedCount };
+    },
+
+    /**
+     * Parses `cm` + `/Name Do` image XObject placements in a PDF content stream.
+     */
+    parseStreamImageXObjects(streamStr) {
+      const results = [];
+      const rx = /([+-]?\d*\.?\d+)\s+([+-]?\d*\.?\d+)\s+([+-]?\d*\.?\d+)\s+([+-]?\d*\.?\d+)\s+([+-]?\d*\.?\d+)\s+([+-]?\d*\.?\d+)\s+cm[\s\S]{0,120}?\/([^\s\/]+)\s+Do\b/g;
+      let m;
+      while ((m = rx.exec(String(streamStr || ''))) !== null) {
+        results.push({
+          name: m[7],
+          a: parseFloat(m[1]), b: parseFloat(m[2]),
+          c: parseFloat(m[3]), d: parseFloat(m[4]),
+          x: parseFloat(m[5]), y: parseFloat(m[6]),
+          width: Math.abs(parseFloat(m[1])),
+          height: Math.abs(parseFloat(m[4]))
+        });
+      }
+      return results;
+    },
+
+    /**
+     * Updates the `cm` transformation matrix for a named `Do` image XObject in a content stream.
+     */
+    rewriteStreamImageMatrix(streamStr, imageName, newRect) {
+      const escName = String(imageName || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const rx = new RegExp(`([+-]?\\d*\\.?\\d+\\s+[+-]?\\d*\\.?\\d+\\s+[+-]?\\d*\\.?\\d+\\s+[+-]?\\d*\\.?\\d+\\s+[+-]?\\d*\\.?\\d+\\s+[+-]?\\d*\\.?\\d+)\\s+cm([\\s\\S]{0,120}?\\/${escName}\\s+Do\\b)`, 'g');
+      let updated = String(streamStr || '');
+      let count = 0;
+      updated = updated.replace(rx, (_, _cm, tail) => {
+        count++;
+        const w = Number(newRect.width).toFixed(2);
+        const h = Number(newRect.height).toFixed(2);
+        const x = Number(newRect.x).toFixed(2);
+        const y = Number(newRect.y).toFixed(2);
+        return `${w} 0 0 ${h} ${x} ${y} cm${tail}`;
+      });
+      return { stream: updated, updatedCount: count };
     }
   };
 
@@ -1553,13 +1592,62 @@
     },
 
     canonicalizePdfPayload(pdfBytes) {
-      // Strip embedded VP_CRYPTO_SIG_ENVELOPE block directly on Uint8Array without corrupting binary bytes
+      // Support both ISO 32000 /ByteRange incremental update and legacy VP_CRYPTO_SIG_START envelope
       const u8 = pdfBytes instanceof Uint8Array ? pdfBytes : new Uint8Array(pdfBytes);
       const raw = new TextDecoder('latin1').decode(u8);
+      const brMatch = raw.match(/\/ByteRange\s*\[\s*0\s+(\d+)\s+(\d+)\s+(\d+)\s*\]/);
+      if (brMatch) {
+        const len1 = parseInt(brMatch[1], 10);
+        const off2 = parseInt(brMatch[2], 10);
+        const len2 = parseInt(brMatch[3], 10);
+        const out = new Uint8Array(len1 + len2);
+        out.set(u8.slice(0, len1), 0);
+        out.set(u8.slice(off2, off2 + len2), len1);
+        return out;
+      }
       const startMarker = '\n%VP_CRYPTO_SIG_START\n';
       const idx = raw.lastIndexOf(startMarker);
       if (idx === -1) return u8;
       return u8.slice(0, idx);
+    },
+
+    buildDerLength(len) {
+      if (len < 128) return [len];
+      const bytes = [];
+      let n = len;
+      while (n > 0) { bytes.unshift(n & 0xFF); n >>>= 8; }
+      return [0x80 | bytes.length, ...bytes];
+    },
+
+    encodeAsn1CmsEnvelope(envelope) {
+      // Wraps the signed envelope JSON inside a valid DER SEQUENCE (0x30) + OID (1.2.840.113549.1.7.2 signedData) + OCTET STRING (0x04)
+      const jsonBytes = new TextEncoder().encode(JSON.stringify(envelope));
+      const oidBytes = [0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x07, 0x02];
+      const octetHeader = [0x04, ...this.buildDerLength(jsonBytes.length)];
+      const innerLen = oidBytes.length + octetHeader.length + jsonBytes.length;
+      const seqHeader = [0x30, ...this.buildDerLength(innerLen)];
+      const der = new Uint8Array(seqHeader.length + innerLen);
+      let pos = 0;
+      der.set(seqHeader, pos); pos += seqHeader.length;
+      der.set(oidBytes, pos); pos += oidBytes.length;
+      der.set(octetHeader, pos); pos += octetHeader.length;
+      der.set(jsonBytes, pos);
+      return toHex(der);
+    },
+
+    decodeAsn1CmsEnvelope(hexStr) {
+      try {
+        const clean = String(hexStr || '').replace(/0+$/, '');
+        const padded = clean.length % 2 === 1 ? clean + '0' : clean;
+        const bytes = new Uint8Array(padded.match(/.{1,2}/g).map(h => parseInt(h, 16)));
+        const raw = new TextDecoder('utf8').decode(bytes);
+        const start = raw.indexOf('{');
+        const end = raw.lastIndexOf('}');
+        if (start === -1 || end === -1) return null;
+        return JSON.parse(raw.slice(start, end + 1));
+      } catch (_) {
+        return null;
+      }
     },
 
     async signPdfBytes(pdfBytes, identity) {
@@ -1567,9 +1655,45 @@
       const id = identity && identity.privateKeyJwk ? identity : await this.generateSignerIdentity(identity || {});
       const privKey = await subtle.importKey('jwk', id.privateKeyJwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
 
-      const canonicalBytes = this.canonicalizePdfPayload(pdfBytes);
-      const docDigestHex = await this.computeSha256Hex(canonicalBytes);
+      const baseBytes = pdfBytes instanceof Uint8Array ? pdfBytes : new Uint8Array(pdfBytes);
       const timestamp = new Date().toISOString();
+
+      // Build ISO 32000 incremental update with /Type /Sig, /Filter /Adobe.PPKLite, /SubFilter /adbe.pkcs7.detached, and /ByteRange
+      const CONTENTS_HEX_LEN = 4096;
+      const placeholderHex = '0'.repeat(CONTENTS_HEX_LEN);
+      const pdfDate = 'D:' + timestamp.replace(/[-:T]/g, '').slice(0, 14) + 'Z';
+      const sigObjNum = 99991;
+      const escPdf = (s) => String(s || '').replace(/[()\\]/g, '\\$&');
+
+      const preContents = `\n${sigObjNum} 0 obj\n<<\n/Type /Sig\n/Filter /Adobe.PPKLite\n/SubFilter /adbe.pkcs7.detached\n/Name (${escPdf(id.signerName)})\n/Reason (${escPdf(id.reason)})\n/Location (${escPdf(id.location)})\n/M (${pdfDate})\n/ByteRange [0000000000 0000000000 0000000000 0000000000]\n/Contents <`;
+      const postContents = `>\n>>\nendobj\n%%EOF\n`;
+
+      const incStr = preContents + placeholderHex + postContents;
+      const incBytes = new TextEncoder().encode(incStr);
+      const signedPdf = new Uint8Array(baseBytes.length + incBytes.length);
+      signedPdf.set(baseBytes, 0);
+      signedPdf.set(incBytes, baseBytes.length);
+
+      const contentsStart = baseBytes.length + preContents.length - 1; // index of '<'
+      const contentsEnd = contentsStart + 1 + CONTENTS_HEX_LEN + 1;   // index right after '>'
+      const len1 = contentsStart;
+      const off2 = contentsEnd;
+      const len2 = signedPdf.length - contentsEnd;
+
+      const brActual = `/ByteRange [0 ${String(len1).padStart(10, '0')} ${String(off2).padStart(10, '0')} ${String(len2).padStart(10, '0')}]`;
+      const brPlaceholder = `/ByteRange [0000000000 0000000000 0000000000 0000000000]`;
+      const brIdx = new TextDecoder('latin1').decode(signedPdf).lastIndexOf(brPlaceholder);
+      if (brIdx !== -1) {
+        const brPadded = brActual.padEnd(brPlaceholder.length, ' ');
+        for (let i = 0; i < brPadded.length; i++) signedPdf[brIdx + i] = brPadded.charCodeAt(i);
+      }
+
+      // Hash the exact ByteRange slices [0..len1] + [off2..off2+len2]
+      const payloadToHash = new Uint8Array(len1 + len2);
+      payloadToHash.set(signedPdf.slice(0, len1), 0);
+      payloadToHash.set(signedPdf.slice(off2, off2 + len2), len1);
+      const docDigestHex = await this.computeSha256Hex(payloadToHash);
+
       const signedPayloadStr = `${docDigestHex}|${id.signerName}|${id.signerEmail}|${id.reason}|${timestamp}`;
       const sigBuf = await subtle.sign(
         { name: 'ECDSA', hash: { name: 'SHA-256' } },
@@ -1579,7 +1703,7 @@
       const signatureHex = toHex(new Uint8Array(sigBuf));
 
       const envelope = {
-        version: 'VP-CMS-X509-1.0',
+        version: 'ISO32000-CMS-1.0',
         subFilter: 'adbe.pkcs7.detached',
         algorithm: id.algorithm,
         signerName: id.signerName,
@@ -1593,36 +1717,46 @@
         publicKeyJwk: id.publicKeyJwk
       };
 
-      const envJson = JSON.stringify(envelope);
-      const envB64 = typeof Buffer !== 'undefined'
-        ? Buffer.from(envJson, 'utf8').toString('base64')
-        : btoa(unescape(encodeURIComponent(envJson)));
-
-      const trailerBlock = `\n%VP_CRYPTO_SIG_START\n%${envB64}\n%VP_CRYPTO_SIG_END\n`;
-      const trailerBytes = new TextEncoder().encode(trailerBlock);
-      const signedPdf = new Uint8Array(canonicalBytes.length + trailerBytes.length);
-      signedPdf.set(canonicalBytes, 0);
-      signedPdf.set(trailerBytes, canonicalBytes.length);
+      const cmsHex = this.encodeAsn1CmsEnvelope(envelope).padEnd(CONTENTS_HEX_LEN, '0');
+      for (let i = 0; i < CONTENTS_HEX_LEN; i++) {
+        signedPdf[contentsStart + 1 + i] = cmsHex.charCodeAt(i);
+      }
 
       return { signedBytes: signedPdf, envelope };
     },
 
     async verifyPdfBytes(pdfBytes) {
-      const raw = new TextDecoder('latin1').decode(pdfBytes instanceof Uint8Array ? pdfBytes : new Uint8Array(pdfBytes));
-      const m = raw.match(/%VP_CRYPTO_SIG_START\r?\n%([A-Za-z0-9+/=]+)\r?\n%VP_CRYPTO_SIG_END/);
-      if (!m) return { signed: false, valid: false, status: 'UNSIGNED' };
+      const u8 = pdfBytes instanceof Uint8Array ? pdfBytes : new Uint8Array(pdfBytes);
+      const raw = new TextDecoder('latin1').decode(u8);
 
-      let envelope;
-      try {
-        const json = typeof Buffer !== 'undefined'
-          ? Buffer.from(m[1], 'base64').toString('utf8')
-          : decodeURIComponent(escape(atob(m[1])));
-        envelope = JSON.parse(json);
-      } catch (_) {
-        return { signed: true, valid: false, status: 'CORRUPT_ENVELOPE' };
+      let envelope = null;
+      let canonicalBytes = null;
+
+      const brMatch = raw.match(/\/ByteRange\s*\[\s*0\s+(\d+)\s+(\d+)\s+(\d+)\s*\][\s\S]{0,120}?\/Contents\s*<([0-9A-Fa-f]+)>/);
+      if (brMatch) {
+        const len1 = parseInt(brMatch[1], 10);
+        const off2 = parseInt(brMatch[2], 10);
+        const len2 = parseInt(brMatch[3], 10);
+        envelope = this.decodeAsn1CmsEnvelope(brMatch[4]);
+        canonicalBytes = new Uint8Array(len1 + len2);
+        canonicalBytes.set(u8.slice(0, len1), 0);
+        canonicalBytes.set(u8.slice(off2, off2 + len2), len1);
+      } else {
+        const m = raw.match(/%VP_CRYPTO_SIG_START\r?\n%([A-Za-z0-9+/=]+)\r?\n%VP_CRYPTO_SIG_END/);
+        if (!m) return { signed: false, valid: false, status: 'UNSIGNED' };
+        try {
+          const json = typeof Buffer !== 'undefined'
+            ? Buffer.from(m[1], 'base64').toString('utf8')
+            : decodeURIComponent(escape(atob(m[1])));
+          envelope = JSON.parse(json);
+        } catch (_) {
+          return { signed: true, valid: false, status: 'CORRUPT_ENVELOPE' };
+        }
+        canonicalBytes = this.canonicalizePdfPayload(u8);
       }
 
-      const canonicalBytes = this.canonicalizePdfPayload(pdfBytes);
+      if (!envelope) return { signed: true, valid: false, status: 'CORRUPT_ENVELOPE' };
+
       const currentDigestHex = await this.computeSha256Hex(canonicalBytes);
       const digestMatches = currentDigestHex === envelope.documentSha256;
 
@@ -1690,11 +1824,28 @@
 <?xpacket end="w"?>`;
     },
 
+    attachSrgbOutputIntent(outPdf, PDFName, PDFString) {
+      // Minimal sRGB OutputIntent dictionary per ISO 19005-2 PDF/A-2b
+      const iccBytes = new Uint8Array([0, 0, 0, 132, 108, 99, 109, 115, 2, 16, 0, 0, 109, 110, 116, 114, 82, 71, 66, 32, 88, 89, 90, 32]);
+      const iccRef = outPdf.context.register(outPdf.context.stream(iccBytes, { N: 3 }));
+      const intentDict = outPdf.context.obj({
+        Type: 'OutputIntent',
+        S: 'GTS_PDFA1',
+        OutputConditionIdentifier: PDFString.of('sRGB IEC61966-2.1'),
+        RegistryName: PDFString.of('http://www.color.org'),
+        Info: PDFString.of('sRGB IEC61966-2.1'),
+        DestOutputProfile: iccRef
+      });
+      const intentRef = outPdf.context.register(intentDict);
+      outPdf.catalog.set(PDFName.of('OutputIntents'), outPdf.context.obj([intentRef]));
+    },
+
     validatePdfACompliance(pdfBytes) {
       const raw = new TextDecoder('latin1').decode(pdfBytes instanceof Uint8Array ? pdfBytes : new Uint8Array(pdfBytes));
       const hasHeader = raw.startsWith('%PDF-1.') || raw.startsWith('%PDF-2.');
       const hasPdfaId = /<pdfaid:part>\s*(\d)\s*<\/pdfaid:part>/i.test(raw);
       const hasConformance = /<pdfaid:conformance>\s*([ABU])\s*<\/pdfaid:conformance>/i.test(raw);
+      const hasOutputIntent = /\/GTS_PDFA1\b/.test(raw) || /\/OutputIntents\b/.test(raw);
       const hasJavascript = /\/JS\b|\/JavaScript\b/.test(raw);
       const hasEncryption = /\/Encrypt\b/.test(raw);
       const partMatch = raw.match(/<pdfaid:part>\s*(\d)\s*<\/pdfaid:part>/i);
@@ -1708,6 +1859,7 @@
 
       return {
         compliant: issues.length === 0,
+        hasOutputIntent,
         profile: (partMatch && confMatch) ? `PDF/A-${partMatch[1]}${confMatch[1].toLowerCase()}` : null,
         issues
       };

@@ -255,6 +255,16 @@ test('9. NativeEditor: font family detection, paragraph line reflow & content-st
   ]);
   assert.equal(rw.replacedCount, 1);
   assert.ok(rw.stream.includes('(Amended Contract Clause \\(2026\\)) Tj'));
+
+  // Embedded image XObject parsing & matrix resize/reposition
+  const imgStream = 'q 200 0 0 120 72 500 cm /Im1 Do Q';
+  const imgs = VPCore.NativeEditor.parseStreamImageXObjects(imgStream);
+  assert.equal(imgs.length, 1);
+  assert.equal(imgs[0].name, 'Im1');
+  assert.equal(imgs[0].width, 200);
+  const imgRw = VPCore.NativeEditor.rewriteStreamImageMatrix(imgStream, 'Im1', { x: 100, y: 450, width: 320, height: 180 });
+  assert.equal(imgRw.updatedCount, 1);
+  assert.ok(imgRw.stream.includes('320.00 0 0 180.00 100.00 450.00 cm'));
 });
 
 test('10. OfficeConverter: valid OpenXML ZIP packages for Word (.docx), Excel (.xlsx), and PowerPoint (.pptx)', () => {
@@ -308,6 +318,10 @@ test('11. CryptoSign & Archival: ECDSA-P256-SHA256 signing, tamper detection & P
 
   const { signedBytes, envelope } = await VPCore.CryptoSign.signPdfBytes(samplePdf, identity);
   assert.equal(envelope.signerName, 'Dr. Alice Vance');
+  const signedStr = new TextDecoder('latin1').decode(signedBytes);
+  assert.ok(signedStr.includes('/Type /Sig'), 'Uses ISO 32000 /Type /Sig dictionary');
+  assert.ok(signedStr.includes('/ByteRange [0 '), 'Uses ISO 32000 /ByteRange');
+  assert.ok(signedStr.includes('/SubFilter /adbe.pkcs7.detached'));
 
   const verified = await VPCore.CryptoSign.verifyPdfBytes(signedBytes);
   assert.equal(verified.signed, true);

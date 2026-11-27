@@ -5,10 +5,10 @@
 =================================================================== */
 'use strict';
 
-if (typeof pdfjsLib !== 'undefined' && pdfjsLib.GlobalWorkerOptions && !pdfjsLib.GlobalWorkerOptions.workerSrc) {
-  pdfjsLib.GlobalWorkerOptions.workerSrc =
-    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+if (typeof pdfjsLib !== 'undefined' && pdfjsLib.GlobalWorkerOptions) {
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
 }
+window.__vprRenderStats = window.__vprRenderStats || { started: 0, completed: 0, cancelled: 0 };
 
 
 /* =================================================================
@@ -18,7 +18,12 @@ async function loadDocData(bytes, name, password) {
   const stored = new Uint8Array(bytes).slice();       // independent copy for pdf-lib
   let pdf;
   try {
-    pdf = await pdfjsLib.getDocument({ data: stored.slice(), password }).promise; // pdf.js detaches its own copy
+    pdf = await pdfjsLib.getDocument({
+      data: stored.slice(),
+      password,
+      cMapUrl: 'vendor/cmaps/',
+      cMapPacked: true
+    }).promise; // pdf.js detaches its own copy
   } catch (e) {
     if (e && e.name === 'PasswordException') {
       const r = await askModal('Password required', `<p class="hint">This PDF is protected. Enter its password to open.</p><input name="pw" type="password" placeholder="Password">`);
@@ -345,7 +350,11 @@ async function buildViewer() {
   const viewer = $('viewer');
   // Cancel any in-flight render tasks before rebuilding
   if (state.pages && state.pages.length) {
-    state.pages.forEach(p => { if (p.renderTask && p.renderTask.cancel) { try { p.renderTask.cancel(); } catch (_) {} } });
+    state.pages.forEach(p => {
+      if (p.renderTask && p.renderTask.cancel) {
+        try { p.renderTask.cancel(); window.__vprRenderStats.cancelled++; } catch (_) {}
+      }
+    });
   }
   viewer.innerHTML = '';
   const horiz = state.viewMode === 'horizontal';
@@ -425,8 +434,10 @@ async function renderPage(n) {
     p.container.style.height = vp.height + 'px';
     p.canvas.width = Math.floor(vp.width * dpr); p.canvas.height = Math.floor(vp.height * dpr);
     p.canvas.style.width = vp.width + 'px'; p.canvas.style.height = vp.height + 'px';
+    window.__vprRenderStats.started++;
     p.renderTask = p.page.render({ canvasContext: p.canvas.getContext('2d'), viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null });
     await p.renderTask.promise;
+    window.__vprRenderStats.completed++;
     p.renderTask = null;
     await renderTextLayer(p, n);
     drawAnnotations(n); renderNotePins(n);

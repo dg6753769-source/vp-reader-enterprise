@@ -897,7 +897,7 @@ async function openPdfAAndOptimizeModal() {
   if (!r) return;
 
   toast('Applying PDF/A-2b compliance packet & optimizing streams…');
-  const { PDFDocument, PDFName } = PDFLib;
+  const { PDFDocument, PDFName, PDFString } = PDFLib;
   let outPdf;
   if (r.strategy === 'balanced' || r.strategy === 'extreme') {
     const scale = r.strategy === 'balanced' ? 1.35 : 1.0;
@@ -938,6 +938,9 @@ async function openPdfAAndOptimizeModal() {
   });
   const metaRef = outPdf.context.register(metaStream);
   outPdf.catalog.set(PDFName.of('Metadata'), metaRef);
+  if (VPCore.Archival.attachSrgbOutputIntent) {
+    VPCore.Archival.attachSrgbOutputIntent(outPdf, PDFName, PDFString);
+  }
 
   const finalBytes = await outPdf.save({ useObjectStreams: false });
   const validation = VPCore.Archival.validatePdfACompliance(finalBytes);
