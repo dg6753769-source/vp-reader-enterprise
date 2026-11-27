@@ -2225,6 +2225,14 @@ window.addEventListener('resize', debounce(() => { if (activeDoc() && (state.zoo
       else if (cmd === 'print') printDoc();
     });
   }
+  if (typeof location !== 'undefined' && location.search) {
+    const fileParam = new URLSearchParams(location.search).get('file');
+    if (fileParam) {
+      fetch(fileParam).then(r => r.ok ? r.arrayBuffer() : null).then(buf => {
+        if (buf) openBytes(buf, fileParam.split('/').pop() || 'document.pdf');
+      }).catch(() => {});
+    }
+  }
 })();
 
 $('navSettings').addEventListener('click', () => openSettings('general'));

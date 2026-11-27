@@ -1,6 +1,6 @@
-# VP Reader Enterprise (v2.0)
+# VP Reader Enterprise (v3.0.0)
 
-**VP Reader Enterprise** is a local-first, zero-telemetry, open-source PDF & document productivity suite that runs 100% in the browser, paired with a hardened Node.js CLI batch redaction & test suite. Designed to outperform legacy desktop and commercial web suites like Adobe Acrobat and Xodo, it executes core viewing, markup, redaction, document assembly, OCR, and semantic document intelligence locally on your device without server round-trips.
+**VP Reader Enterprise** is a local-first, zero-telemetry, open-source PDF & document productivity suite that runs 100% offline in the browser, as an installable PWA, or as a native Electron desktop application, paired with a hardened Node.js CLI batch redaction & interoperability test suite.
 
 ---
 
@@ -121,28 +121,42 @@ python -m http.server 8321
 npm start
 ```
 
-Then open `http://localhost:8321` in your browser.
+Then open `http://localhost:8321` in your browser (or `http://localhost:8321/?file=sample.pdf` to auto-open a PDF).
 
-### 2. Run Automated Tests (Core, DOM Harness & Real Headless Browser E2E)
+### 2. Desktop Application (Electron)
+Launch VP Reader Enterprise as a standalone desktop app with OS `.pdf` file association:
+
 ```bash
-# Run all test suites (Core Engine + DOM Harness + Batch Redactor + Headless Chromium E2E)
+# Install Electron (optional dev dependency) and launch desktop window
+npx electron .
+# or via npm script:
+npm run desktop
+```
+
+### 3. Batch Redaction CLI (`--strict-verify`)
+```bash
+npm run batch:redact -- ./input-pdfs ./redacted-pdfs rules.json --strict-verify
+```
+
+### 4. Run Automated Tests (Core, Interoperability, DOM Harness & Headless Browser E2E)
+```bash
+# Run all test suites (Core Engine + v3.0 Interoperability + DOM Harness + Batch Redactor + Headless Chromium E2E)
 npm test
 
 # Run only DOM harness & UI flow tests
 npm run test:dom
 
-# Run only real headless browser E2E & 45-page virtualization memory/cancel tests
+# Run only real headless browser E2E & virtualization memory/cancel tests
 npm run test:e2e
 ```
 
 ### Repository Structure
-- `index.html` — Application shell, command bar, annotation ribbon, AI/Study sidebar, and modals
-- `styles.css` — Themes (`dark`, `light`, `sepia`, `high-contrast`, `night-eye`), responsive layouts, and component styles
-- `app.js` — Virtualized PDF.js renderer, pdf-lib document manipulation, OCR runner, and UI event wiring
-- `src/core-engine.js` — Universal core engine (`StorageEngine`, `XFDF`, `Measure`, `Search`, `Intelligence`, `Diff`, `Study`, `Collab`, `Assembly`)
-- `tools/batch-redact-export.js` — CLI & programmatic batch PDF redaction tool with content-stream operator scrubbing and CropBox/rotation normalization
-- `tests/core-engine.test.js` — Core engine unit & integration tests
-- `tests/dom-harness.js` — Zero-dependency Node.js mock DOM & event harness
-- `tests/ui-flows.test.js` — UI flows, persistence, XFDF interop, and batch redaction tests
-- `tests/e2e-browser.test.js` — Headless Chromium CDP E2E smoke test & large-PDF memory/cancellation verification
-- `sample.pdf` — Built-in sample PDF document
+- `index.html`, `styles.css`, `manifest.json`, `sw.js` — Application shell, design tokens, PWA manifest & offline service worker
+- `app.js`, `js/icons-and-state.js`, `js/annotator.js`, `js/enterprise-suite.js` — Modularized viewer, annotation engine, and enterprise workflows
+- `src/core-engine.js` — Universal core engine (`StorageEngine`, `XFDF`, `Measure`, `Search`, `Intelligence`, `Diff`, `Study`, `Collab`, `Assembly`, `NativeEditor`, `OfficeConverter`, `CryptoSign`, `Archival`)
+- `workers/ocr-worker.js` — Off-main-thread OCR preprocessing & word-region segmentation worker
+- `vendor/` — Air-gapped `pdf.min.js`, `pdf.worker.min.js`, `pdf-lib.min.js`, and 168 CJK/CID `.bcmap` files
+- `electron/` — Desktop wrapper (`main.js`, `preload.js`) with OS `.pdf` file association
+- `tools/batch-redact-export.js` — CLI & programmatic batch PDF redaction tool with content-stream operator scrubbing, CropBox/rotation normalization, and `--strict-verify` leak checking
+- `tests/interoperability-v3.test.js` — ISO 32000 `/ByteRange`, PDF/A-2b, OpenXML, stream-editing, and offline asset interoperability suite
+- `tests/core-engine.test.js`, `tests/dom-harness.js`, `tests/ui-flows.test.js`, `tests/e2e-browser.test.js` — Unit, DOM, and headless Chromium E2E test suites

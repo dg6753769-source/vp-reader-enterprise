@@ -1,5 +1,25 @@
 # Changelog — VP Reader Enterprise
 
+## [3.0.0] — Standards Interoperability, Air-Gapped PDF.js, OCR Worker & Desktop Suite
+
+### Highlights
+- **Modular Architecture & IndexedDB Storage Hardening (`js/`, `src/core-engine.js`):**
+  - Split the client controller into focused zero-build modules (`js/icons-and-state.js`, `js/annotator.js`, `js/enterprise-suite.js`, `app.js`) and migrated cover thumbnails & annotation layers off `localStorage` into `VPCore.Storage` (IndexedDB + OPFS).
+- **100% Air-Gapped Official PDF.js & CJK/CID CMaps (`vendor/`):**
+  - Bundled official `pdfjs-dist@3.11.174` (`vendor/pdf.min.js`, `vendor/pdf.worker.min.js`, and 168 `.bcmap` CJK/CID files in `vendor/cmaps/`) for zero-CDN rendering fidelity.
+- **Off-Main-Thread OCR Web Worker & Multi-Row DOCX Tables (`workers/ocr-worker.js`, `src/core-engine.js`):**
+  - Added `workers/ocr-worker.js` for background grayscale thresholding, line projection, and word-region segmentation, plus contiguous multi-row `<w:tbl>` table clustering in `.docx` exports alongside `.xlsx` and `.pptx` OpenXML generation.
+- **Stream-Level Native Text & Image Editing (`src/core-engine.js`, `js/enterprise-suite.js`):**
+  - Added `VPCore.NativeEditor` (`rewriteStreamTextRuns`, `parseStreamImageXObjects`, `rewriteStreamImageMatrix`, `reflowParagraphLines`) for in-place text run editing and embedded image XObject matrix resizing/repositioning.
+- **ISO 32000 `/ByteRange` PKCS#7 Signatures & PDF/A-2b sRGB OutputIntent (`src/core-engine.js`):**
+  - Emits and verifies ISO 32000 `/Type /Sig` `/Filter /Adobe.PPKLite` `/SubFilter /adbe.pkcs7.detached` incremental updates with `/ByteRange` hashing and ASN.1 DER CMS payloads, plus `/OutputIntents` (`/GTS_PDFA1`, `sRGB IEC61966-2.1`) for PDF/A-2b archival compliance.
+- **Desktop Packaging & PWA (`electron/`, `manifest.json`, `sw.js`):**
+  - Added Electron desktop wrapper (`electron/main.js`, `electron/preload.js`) with `.pdf` OS file association, `?file=` URL handling, and updated `sw.js` (`v3.0.0`) precaching.
+- **External Standards Interoperability Suite (`tests/interoperability-v3.test.js`):**
+  - Added automated verification for ISO 32000 `/ByteRange` signatures, PDF/A-2b `OutputIntents`, OpenXML ZIP/XML entity escaping, stream-level editing + `--strict-verify` zero-leak redaction, and offline asset completeness.
+
+---
+
 ## [2.2.0] — Modular Architecture, Native Text/Office/Crypto/PDF-A Suite & Storage Hardening
 
 ### Highlights

@@ -5,7 +5,7 @@
 ============================================================================ */
 'use strict';
 
-const CACHE_NAME = 'vp-reader-enterprise-v2.2.0';
+const CACHE_NAME = 'vp-reader-enterprise-v3.0.0';
 const ASSETS = [
   './',
   './index.html',
@@ -14,6 +14,7 @@ const ASSETS = [
   './js/icons-and-state.js',
   './js/annotator.js',
   './js/enterprise-suite.js',
+  './workers/ocr-worker.js',
   './manifest.json',
   './src/core-engine.js',
   './vendor/pdf.min.js',
