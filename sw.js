@@ -11,6 +11,9 @@ const ASSETS = [
   './index.html',
   './styles.css',
   './app.js',
+  './js/icons-and-state.js',
+  './js/annotator.js',
+  './js/enterprise-suite.js',
   './manifest.json',
   './src/core-engine.js',
   './vendor/pdf.min.js',
@@ -37,9 +40,9 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   event.respondWith(
-    caches.match(event.request).then((cached) => {
+    caches.match(event.request, { ignoreSearch: true }).then((cached) => {
       if (cached) return cached;
-      return fetch(event.request).catch(() => caches.match('./index.html'));
+      return fetch(event.request).catch(() => caches.match('./index.html', { ignoreSearch: true }));
     })
   );
 });

@@ -1,5 +1,23 @@
 # Changelog — VP Reader Enterprise
 
+## [2.2.0] — Modular Architecture, Native Text/Office/Crypto/PDF-A Suite & Storage Hardening
+
+### Highlights
+- **Modularized Client Architecture (`js/icons-and-state.js`, `js/annotator.js`, `js/enterprise-suite.js`, `app.js`):**
+  - Split the 4,000+ line monolithic `app.js` into focused, zero-build domain modules while preserving every DOM ID, global handler, and test contract.
+- **IndexedDB/OPFS Migration for Thumbnails & Annotations (`src/core-engine.js`, `app.js`):**
+  - Migrated recent document cover thumbnails (`vpr-thumbs`) and annotation persistence off quota-limited `localStorage` into `VPCore.Storage` (IndexedDB + OPFS), with automatic one-time migration of legacy `localStorage` entries.
+- **PWA Cache-Busting Fix & Version Sync (`sw.js`, `package.json`):**
+  - Updated `sw.js` to match versioned query-string URLs (`{ ignoreSearch: true }`) and precache modular `js/*.js` assets; synced `package.json` to `2.2.0`.
+- **Enterprise Feature Parity (`src/core-engine.js`, `app.js`, `vendor/pdf.min.js`, `manifest.json`):**
+  - **Native PDF Text Editing & Reflow (`VPCore.NativeEditor`):** Click existing PDF text runs to edit in place with font matching, column reflow, and stream rewriting.
+  - **Office Format Round-Trip Export (`VPCore.OfficeConverter`):** Zero-dependency `.docx`, `.xlsx`, and `.pptx` OpenXML generation with spatial table detection.
+  - **Cryptographic Digital Signatures (`VPCore.CryptoSign`):** WebCrypto `ECDSA-P256-SHA256` certificate generation, detached signature envelope embedding, and tamper-evident verification badge (`#cryptoSigBadge`).
+  - **PDF/A-2b Archival Compliance (`VPCore.Archival`):** ISO 19005-2 XMP metadata packet embedding, compliance auditing, and balanced/extreme DPI optimization.
+  - **Mobile / Stylus & Offline Fidelity:** Apple Pencil/stylus palm rejection, two-finger pinch-to-zoom, and CJK/CID `ToUnicode` CMap + vector path rendering in `vendor/pdf.min.js`.
+
+---
+
 ## [2.1.0] — UI/UX & Visual Craft Overhaul
 
 ### Highlights

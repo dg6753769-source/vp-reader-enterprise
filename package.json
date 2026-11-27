@@ -1,6 +1,6 @@
 {
   "name": "vp-reader-enterprise",
-  "version": "2.0.0",
+  "version": "2.2.0",
   "description": "Local-First Open-Source Enterprise PDF & Document Productivity Suite",
   "type": "commonjs",
   "scripts": {

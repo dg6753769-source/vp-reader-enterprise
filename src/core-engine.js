@@ -239,6 +239,61 @@
         }
       });
     }
+
+    async saveThumbnail(fileName, dataUrl) {
+      if (!fileName) return;
+      const thumbs = { ...(this.memoryFallback.get('workspace:thumbs') || {}), [fileName]: dataUrl };
+      this.memoryFallback.set('workspace:thumbs', thumbs);
+      const db = await this.openDB();
+      if (!db) return;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction('workspace', 'readwrite');
+          tx.objectStore('workspace').put({ key: 'thumbs', map: thumbs, updatedAt: Date.now() });
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch (_) {
+          resolve();
+        }
+      });
+    }
+
+    async saveThumbnailsMap(map) {
+      const thumbs = { ...(map || {}) };
+      this.memoryFallback.set('workspace:thumbs', thumbs);
+      const db = await this.openDB();
+      if (!db) return;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction('workspace', 'readwrite');
+          tx.objectStore('workspace').put({ key: 'thumbs', map: thumbs, updatedAt: Date.now() });
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch (_) {
+          resolve();
+        }
+      });
+    }
+
+    async loadAllThumbnails() {
+      const mem = this.memoryFallback.get('workspace:thumbs') || {};
+      const db = await this.openDB();
+      if (!db) return mem;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction('workspace', 'readonly');
+          const req = tx.objectStore('workspace').get('thumbs');
+          req.onsuccess = () => {
+            const map = (req.result && req.result.map) ? req.result.map : mem;
+            this.memoryFallback.set('workspace:thumbs', map);
+            resolve(map);
+          };
+          req.onerror = () => resolve(mem);
+        } catch (_) {
+          resolve(mem);
+        }
+      });
+    }
   }
 
   /* =========================================================================
