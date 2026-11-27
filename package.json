@@ -2,13 +2,21 @@
   "name": "vp-reader-enterprise",
   "version": "2.2.0",
   "description": "Local-First Open-Source Enterprise PDF & Document Productivity Suite",
+  "main": "electron/main.js",
   "type": "commonjs",
   "scripts": {
     "test": "node --test",
     "test:dom": "node --test tests/ui-flows.test.js",
     "test:e2e": "node --test tests/e2e-browser.test.js",
     "batch:redact": "node tools/batch-redact-export.js",
+    "desktop": "electron .",
     "start": "python -m http.server 8321"
+  },
+  "build": {
+    "appId": "org.vpreader.enterprise",
+    "productName": "VP Reader Enterprise",
+    "files": ["index.html", "styles.css", "app.js", "manifest.json", "sw.js", "js/**/*", "src/**/*", "vendor/**/*", "workers/**/*", "electron/**/*"],
+    "fileAssociations": [{ "ext": "pdf", "name": "PDF Document" }]
   },
   "dependencies": {
     "pdf-lib": "^1.17.1"

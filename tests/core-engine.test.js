@@ -338,3 +338,40 @@ test('11. CryptoSign & Archival: ECDSA-P256-SHA256 signing, tamper detection & P
   assert.equal(tamperedCheck.tampered, true);
   assert.equal(tamperedCheck.status, 'TAMPERED_CONTENT');
 });
+
+test('12. Phase 3 OCR Worker Segmentation & Multi-Row DOCX Table Clustering', () => {
+  const { segmentImageRegions } = require('../workers/ocr-worker.js');
+  // Create a 200x80 RGBA white image with two dark word blocks on row y=20..35
+  const w = 200, h = 80;
+  const rgba = new Uint8ClampedArray(w * h * 4).fill(255);
+  const paintRect = (x0, y0, x1, y1) => {
+    for (let y = y0; y < y1; y++) {
+      for (let x = x0; x < x1; x++) {
+        const idx = (y * w + x) * 4;
+        rgba[idx] = 10; rgba[idx + 1] = 10; rgba[idx + 2] = 10; rgba[idx + 3] = 255;
+      }
+    }
+  };
+  paintRect(20, 20, 60, 34);
+  paintRect(90, 20, 140, 34);
+  const regions = segmentImageRegions(rgba, w, h);
+  assert.equal(regions.length, 2);
+  assert.ok(regions[0].x0 >= 19 && regions[0].x1 <= 62);
+  assert.ok(regions[1].x0 >= 89 && regions[1].x1 <= 142);
+
+  // Verify contiguous multi-column rows collapse into a single <w:tbl> with multiple <w:tr>
+  const tablePages = [{
+    pageNumber: 1,
+    items: [
+      { str: 'Item', transform: [12, 0, 0, 12, 50, 700] },
+      { str: 'Amount', transform: [12, 0, 0, 12, 240, 700] },
+      { str: 'License', transform: [12, 0, 0, 12, 50, 680] },
+      { str: '500', transform: [12, 0, 0, 12, 240, 680] }
+    ]
+  }];
+  const docxStr = new TextDecoder('utf-8').decode(VPCore.OfficeConverter.exportToDocxBytes(tablePages, 'TableTest'));
+  const tblCount = (docxStr.match(/<w:tbl>/g) || []).length;
+  const trCount = (docxStr.match(/<w:tr>/g) || []).length;
+  assert.equal(tblCount, 1);
+  assert.equal(trCount, 2);
+});

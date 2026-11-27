@@ -1360,20 +1360,30 @@
       const xmlEsc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       const bodyParts = [];
 
+      const isTableRow = (r) => r.cells.length >= 2 && (r.cells[r.cells.length - 1].x - r.cells[0].x > 45);
+
       for (let pi = 0; pi < pagesItems.length; pi++) {
         const p = pagesItems[pi];
         const rows = this.groupPageItemsIntoRows(p.items || []);
-        for (const r of rows) {
-          if (r.cells.length >= 2 && (r.cells[1].x - r.cells[0].x > 45)) {
-            const cellsXml = r.cells.map(c =>
-              `<w:tc><w:tcPr><w:tcW w:w="2800" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>${xmlEsc(c.text)}</w:t></w:r></w:p></w:tc>`
-            ).join('');
-            bodyParts.push(`<w:tbl><w:tr>${cellsXml}</w:tr></w:tbl>`);
+        let i = 0;
+        while (i < rows.length) {
+          if (isTableRow(rows[i])) {
+            const tableRows = [];
+            while (i < rows.length && isTableRow(rows[i])) {
+              const cellsXml = rows[i].cells.map(c =>
+                `<w:tc><w:tcPr><w:tcW w:w="2800" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>${xmlEsc(c.text)}</w:t></w:r></w:p></w:tc>`
+              ).join('');
+              tableRows.push(`<w:tr>${cellsXml}</w:tr>`);
+              i++;
+            }
+            bodyParts.push(`<w:tbl><w:tblPr><w:tblBorders><w:top w:val="single" w:sz="4"/><w:bottom w:val="single" w:sz="4"/><w:insideH w:val="single" w:sz="4"/></w:tblBorders></w:tblPr>${tableRows.join('')}</w:tbl>`);
           } else {
+            const r = rows[i];
             const lineText = r.cells.map(c => c.text).join(' ');
             const isHeading = r.fontSize >= 15;
             const rPr = isHeading ? `<w:rPr><w:b/><w:sz w:val="${Math.round(r.fontSize * 2)}"/></w:rPr>` : '';
             bodyParts.push(`<w:p><w:r>${rPr}<w:t>${xmlEsc(lineText)}</w:t></w:r></w:p>`);
+            i++;
           }
         }
         if (pi < pagesItems.length - 1) {

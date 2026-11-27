@@ -424,16 +424,41 @@ async function runOnDeviceOCR() {
     }
 
     if (!synthItems.length) {
-      // Offline / heuristic layout recovery when scanned page or offline sandbox is used
-      if (existing.items && existing.items.length) {
-        totalWords += existing.items.length;
-      } else {
-        synthItems.push({
-          str: `[OCR Indexed Page ${n} — ${doc.fileName}]`,
-          transform: [12, 0, 0, 12, 50, 750],
-          width: 240
-        });
-        totalWords += 5;
+      // Off-main-thread Web Worker layout segmentation for scanned bitmaps when offline
+      if (typeof Worker !== 'undefined' && typeof location !== 'undefined' && /^https?:$/i.test(location.protocol)) {
+        try {
+          const imgData = c.getContext('2d').getImageData(0, 0, c.width, c.height);
+          const regions = await new Promise((res) => {
+            const wk = new Worker('workers/ocr-worker.js');
+            const timer = setTimeout(() => { wk.terminate(); res([]); }, 4000);
+            wk.onmessage = (ev) => { clearTimeout(timer); wk.terminate(); res((ev.data && ev.data.regions) || []); };
+            wk.onerror = () => { clearTimeout(timer); wk.terminate(); res([]); };
+            wk.postMessage({ id: n, width: c.width, height: c.height, buffer: imgData.data.buffer }, [imgData.data.buffer]);
+          });
+          regions.slice(0, 120).forEach((reg, idx) => {
+            const [pdfX, pdfY] = vp.convertToPdfPoint(reg.x0, reg.y1);
+            const [pdfX2, pdfY2] = vp.convertToPdfPoint(reg.x1, reg.y0);
+            const fh = Math.max(8, Math.abs(pdfY2 - pdfY));
+            synthItems.push({
+              str: `[OCR-Region-${idx + 1}]`,
+              transform: [fh, 0, 0, fh, pdfX, pdfY],
+              width: Math.max(12, Math.abs(pdfX2 - pdfX))
+            });
+            totalWords++;
+          });
+        } catch (_) {}
+      }
+      if (!synthItems.length) {
+        if (existing.items && existing.items.length) {
+          totalWords += existing.items.length;
+        } else {
+          synthItems.push({
+            str: `[OCR Indexed Page ${n} — ${doc.fileName}]`,
+            transform: [12, 0, 0, 12, 50, 750],
+            width: 240
+          });
+          totalWords += 5;
+        }
       }
     }
 

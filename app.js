@@ -2216,6 +2216,15 @@ window.addEventListener('resize', debounce(() => { if (activeDoc() && (state.zoo
   if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && typeof location !== 'undefined' && /^https?:$/i.test(location.protocol)) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
+  if (typeof window !== 'undefined' && window.vpDesktop) {
+    window.vpDesktop.onOpenPdfBuffer(({ fileName, bytes }) => {
+      if (bytes) openBytes(bytes, fileName || 'document.pdf');
+    });
+    window.vpDesktop.onMenuCommand((cmd) => {
+      if (cmd === 'save') savePdf();
+      else if (cmd === 'print') printDoc();
+    });
+  }
 })();
 
 $('navSettings').addEventListener('click', () => openSettings('general'));
