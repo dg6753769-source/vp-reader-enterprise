@@ -1,4 +1,6 @@
 node_modules/
+dist/
+release-samples/
 *.tmp
 *.log
 .DS_Store

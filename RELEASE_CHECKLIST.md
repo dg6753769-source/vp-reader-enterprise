@@ -13,37 +13,23 @@ Expected result: **31/31 tests passing**, exit code `0`.
 
 ## 2. Third-Party Standards Validator Checks
 
-Generate sample artifacts and validate with external industry tools:
+Generate all ready-to-inspect validator artifacts in `release-samples/` in one command:
 
-### A. Adobe Acrobat / Foxit (`/ByteRange` + `/Type /Sig` Digital Signatures)
 ```bash
-node -e "
-const fs = require('fs');
-const { PDFDocument, StandardFonts } = require('pdf-lib');
-const VPCore = require('./src/core-engine.js');
-(async () => {
-  const doc = await PDFDocument.create();
-  const f = await doc.embedFont(StandardFonts.Helvetica);
-  doc.addPage([612, 792]).drawText('VP Reader v3.0 Signature Sample', { x: 72, y: 720, size: 14, font: f });
-  const id = await VPCore.CryptoSign.generateSignerIdentity({ name: 'Release Signer', email: 'release@vpreader.org' });
-  const { signedBytes } = await VPCore.CryptoSign.signPdfBytes(await doc.save({ useObjectStreams: false }), id);
-  fs.writeFileSync('dist-sample-signed.pdf', signedBytes);
-})();
-"
-```
-- Open `dist-sample-signed.pdf` in Adobe Acrobat Reader or Foxit PDF Reader and verify `/ByteRange` + `/Type /Sig` (`/Filter /Adobe.PPKLite`, `/SubFilter /adbe.pkcs7.detached`).
-
-### B. veraPDF (`PDF/A-2b` ISO 19005-2 Compliance)
-- Export a document via **Actions ▸ Convert to PDF/A-2b (ISO 19005-2)** in VP Reader, then run:
-```bash
-verapdf --flavour 2b exported-pdfa2b.pdf
+npm run samples:release
 ```
 
-### C. Microsoft Office / LibreOffice (`.docx`, `.xlsx`, `.pptx`)
-- Export via **Actions ▸ Export Word (.docx) / Excel (.xlsx) / PowerPoint (.pptx)…** and verify clean opening:
-```bash
-soffice --headless --convert-to pdf exported.docx
-```
+This creates:
+- `release-samples/signed-sample.pdf` — Open in **Adobe Acrobat Reader** or **Foxit PDF Reader** to verify `/ByteRange` + `/Type /Sig` (`/Filter /Adobe.PPKLite`, `/SubFilter /adbe.pkcs7.detached`).
+- `release-samples/archival-pdfa2b.pdf` — Validate ISO 19005-2 compliance with **veraPDF**:
+  ```bash
+  verapdf --flavour 2b release-samples/archival-pdfa2b.pdf
+  ```
+- `release-samples/export-sample.docx`, `export-sample.xlsx`, `export-sample.pptx` — Open in **Microsoft Office** or **LibreOffice**:
+  ```bash
+  soffice --headless --convert-to pdf release-samples/export-sample.docx
+  ```
+- `release-samples/redacted-verified.pdf` & `release-samples/redaction-manifest.json` — Verified with `--strict-verify` zero-leak scrubbing.
 
 ---
 

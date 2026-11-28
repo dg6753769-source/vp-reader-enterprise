@@ -9,6 +9,7 @@
     "test:dom": "node --test tests/ui-flows.test.js",
     "test:e2e": "node --test tests/e2e-browser.test.js",
     "batch:redact": "node tools/batch-redact-export.js",
+    "samples:release": "node tools/generate-release-samples.js",
     "desktop": "electron .",
     "dist:dir": "electron-builder --dir",
     "dist:win": "electron-builder --win",
