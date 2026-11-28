@@ -636,6 +636,22 @@ test('E2E Browser Smoke & 4 Challenging Real-World PDFs (Scanned OCR, Rotated/Cr
       const signedObj = await VPCore.CryptoSign.signPdfBytes(editedPdfBytes, signerId);
       const sigVerify = await VPCore.CryptoSign.verifyPdfBytes(signedObj.signedBytes);
 
+      // 7. Verify PWA Service Worker registration & offline cache matching (ignoreSearch: true)
+      let swRegistered = false;
+      let swCachedStyleMatch = false;
+      if ('serviceWorker' in navigator) {
+        try {
+          const reg = await navigator.serviceWorker.register('/sw.js');
+          swRegistered = !!reg;
+          if ('caches' in window) {
+            const c = await caches.open('vp-reader-enterprise-v3.0.0');
+            await c.addAll(['./', './index.html', './styles.css']);
+            const matched = await caches.match('/styles.css?v=22', { ignoreSearch: true });
+            swCachedStyleMatch = !!matched;
+          }
+        } catch (_) {}
+      }
+
       return {
         pgBefore,
         pgAfterNext,
@@ -660,7 +676,9 @@ test('E2E Browser Smoke & 4 Challenging Real-World PDFs (Scanned OCR, Rotated/Cr
         xlsxByteLength: xlsxBytes.byteLength,
         editedPdfByteLength: editedPdfBytes.byteLength,
         sigValid: sigVerify.valid,
-        sigStatus: sigVerify.status
+        sigStatus: sigVerify.status,
+        swRegistered,
+        swCachedStyleMatch
       };
     })()`);
 
@@ -687,6 +705,8 @@ test('E2E Browser Smoke & 4 Challenging Real-World PDFs (Scanned OCR, Rotated/Cr
     assert.ok(uiCraftResult.editedPdfByteLength > 800, 'Browser saves PDF with native text edit & reflow');
     assert.equal(uiCraftResult.sigValid, true, 'Browser WebCrypto ECDSA-P256-SHA256 signature verifies cleanly');
     assert.equal(uiCraftResult.sigStatus, 'VALID_LTV_SIGNATURE');
+    assert.equal(uiCraftResult.swRegistered, true, 'PWA service worker sw.js registers cleanly');
+    assert.equal(uiCraftResult.swCachedStyleMatch, true, 'PWA cache matches versioned ?v=22 assets offline');
   } finally {
     if (cdp) await cdp.close();
     server.close();

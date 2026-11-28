@@ -124,13 +124,15 @@ npm start
 Then open `http://localhost:8321` in your browser (or `http://localhost:8321/?file=sample.pdf` to auto-open a PDF).
 
 ### 2. Desktop Application (Electron)
-Launch VP Reader Enterprise as a standalone desktop app with OS `.pdf` file association:
+Launch VP Reader Enterprise as a standalone desktop app with OS `.pdf` file association, or build distributable Windows installers (see [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)):
 
 ```bash
-# Install Electron (optional dev dependency) and launch desktop window
-npx electron .
-# or via npm script:
+# Launch desktop window directly
 npm run desktop
+
+# Build unpacked desktop bundle or Windows NSIS + Portable .exe (outputs to dist/)
+npm run dist:dir
+npm run dist:win
 ```
 
 ### 3. Batch Redaction CLI (`--strict-verify`)

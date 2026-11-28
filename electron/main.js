@@ -10,7 +10,12 @@ const path = require('node:path');
 const fs = require('node:fs');
 
 let mainWindow = null;
-let pendingPdfPath = process.argv.find(a => /\.pdf$/i.test(a)) || null;
+function extractPdfArg(argv = [], baseDir = process.cwd()) {
+  const hit = (argv || []).find(a => typeof a === 'string' && /\.pdf$/i.test(a.trim()));
+  if (!hit) return null;
+  return path.isAbsolute(hit) ? hit : path.resolve(baseDir, hit);
+}
+let pendingPdfPath = extractPdfArg(process.argv);
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -89,12 +94,14 @@ const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
 } else {
-  app.on('second-instance', (_ev, argv) => {
-    const pdfArg = argv.find(a => /\.pdf$/i.test(a));
+  app.on('second-instance', (_ev, argv, workingDirectory) => {
+    const pdfArg = extractPdfArg(argv, workingDirectory || process.cwd());
     if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.focus();
       if (pdfArg) sendPdfFileToRenderer(pdfArg);
+    } else if (pdfArg) {
+      pendingPdfPath = pdfArg;
     }
   });
 

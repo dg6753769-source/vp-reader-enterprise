@@ -10,13 +10,46 @@
     "test:e2e": "node --test tests/e2e-browser.test.js",
     "batch:redact": "node tools/batch-redact-export.js",
     "desktop": "electron .",
+    "dist:dir": "electron-builder --dir",
+    "dist:win": "electron-builder --win",
     "start": "python -m http.server 8321"
   },
   "build": {
-    "appId": "org.vpreader.enterprise",
+    "appId": "com.vpreader.enterprise",
     "productName": "VP Reader Enterprise",
-    "files": ["index.html", "styles.css", "app.js", "manifest.json", "sw.js", "js/**/*", "src/**/*", "vendor/**/*", "workers/**/*", "electron/**/*"],
-    "fileAssociations": [{ "ext": "pdf", "name": "PDF Document" }]
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "index.html",
+      "styles.css",
+      "app.js",
+      "manifest.json",
+      "sw.js",
+      "js/**/*",
+      "src/**/*",
+      "vendor/**/*",
+      "workers/**/*",
+      "electron/**/*",
+      "!tests/**",
+      "!node_modules/.cache/**",
+      "!dist/**"
+    ],
+    "fileAssociations": [
+      {
+        "ext": "pdf",
+        "name": "PDF Document",
+        "mimeType": "application/pdf",
+        "role": "Editor"
+      }
+    ],
+    "win": {
+      "target": ["nsis", "portable"]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
   },
   "dependencies": {
     "pdf-lib": "^1.17.1"
