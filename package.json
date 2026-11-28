@@ -12,9 +12,10 @@
     "samples:release": "node tools/generate-release-samples.js",
     "desktop": "electron .",
     "dist:dir": "electron-builder --dir",
-    "dist:win": "electron-builder --win",
+    "dist:win": "electron-builder --win --publish never",
     "start": "python -m http.server 8321"
   },
+  "author": "VP Reader Enterprise Contributors",
   "build": {
     "appId": "com.vpreader.enterprise",
     "productName": "VP Reader Enterprise",
