@@ -244,28 +244,35 @@ async function launchHeadlessCDP(browserBin, url) {
     });
   });
 
-  // Fetch the page target WebSocket debugger URL from /json/list
-  const browserOrigin = wsUrl.replace(/^ws:\/\//, 'http://').split('/devtools/')[0];
-  let pageWsUrl = null;
-  for (let attempt = 0; attempt < 30; attempt++) {
-    try {
-      const res = await fetch(`${browserOrigin}/json/list`);
-      const targets = await res.json();
-      const pageTarget = targets.find(t => t.type === 'page' && t.webSocketDebuggerUrl && t.url && t.url.startsWith('http://127.0.0.1'));
-      if (pageTarget) {
-        pageWsUrl = pageTarget.webSocketDebuggerUrl;
-        break;
-      }
-    } catch (_) {}
-    await new Promise(r => setTimeout(r, 150));
-  }
-  if (!pageWsUrl) throw new Error('Could not find page target in headless browser');
+  let ws;
+  try {
+    // Fetch the page target WebSocket debugger URL from /json/list
+    const browserOrigin = wsUrl.replace(/^ws:\/\//, 'http://').split('/devtools/')[0];
+    let pageWsUrl = null;
+    for (let attempt = 0; attempt < 30; attempt++) {
+      try {
+        const res = await fetch(`${browserOrigin}/json/list`);
+        const targets = await res.json();
+        const pageTarget = targets.find(t => t.type === 'page' && t.webSocketDebuggerUrl && t.url && t.url.startsWith('http://127.0.0.1'));
+        if (pageTarget) {
+          pageWsUrl = pageTarget.webSocketDebuggerUrl;
+          break;
+        }
+      } catch (_) {}
+      await new Promise(r => setTimeout(r, 150));
+    }
+    if (!pageWsUrl) throw new Error('Could not find page target in headless browser');
 
-  const ws = new WebSocket(pageWsUrl);
-  await new Promise((res, rej) => {
-    ws.addEventListener('open', res, { once: true });
-    ws.addEventListener('error', rej, { once: true });
-  });
+    ws = new WebSocket(pageWsUrl);
+    await new Promise((res, rej) => {
+      ws.addEventListener('open', res, { once: true });
+      ws.addEventListener('error', rej, { once: true });
+    });
+  } catch (err) {
+    try { proc.kill(); } catch (_) {}
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch (_) {}
+    throw err;
+  }
 
   let seq = 1;
   const pending = new Map();
